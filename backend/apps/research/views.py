@@ -78,7 +78,9 @@ class SourceListView(AccountScopedList):
 
     def get(self, request):
         account = required_account(request)
-        qs = ResearchSource.objects.filter(account=account)
+        qs = ResearchSource.objects.filter(account=account).select_related(
+            "account__connection"
+        )
         if kinds := csv_values(request, "kind"):
             qs = qs.filter(kind__in=kinds)
         if (active := bool_param(request, "active")) is not None:
@@ -99,7 +101,9 @@ class SourceDetailView(GenericAPIView):
 
     def get_object(self):
         try:
-            return ResearchSource.objects.select_related("account").get(pk=self.kwargs["pk"])
+            return ResearchSource.objects.select_related("account__connection").get(
+                pk=self.kwargs["pk"]
+            )
         except ResearchSource.DoesNotExist:
             raise NotFound() from None
 

@@ -13,6 +13,7 @@ from apps.core.models import JobRun
 from ..collectors.base import CollectContext, CollectorError, SignalDraft
 from ..collectors.rss import RSSCollector
 from ..collectors.web_search import WebSearchCollector
+from ..collectors.instagram import InstagramCollector
 from ..models import ResearchRun, ResearchSource, SourceKind, TrendSignal
 from . import platform, sources as source_rules
 from .fingerprints import InvalidURL, fingerprint
@@ -26,12 +27,15 @@ STALE_AFTER = timedelta(minutes=30)
 TEXT_LIMITS = {"title": 300, "excerpt": 1000, "author": 120, "url": 2000}
 COLLECT_PROGRESS_END = 70
 SYNTH_PROGRESS = 75
-SOURCE_ORDER = {SourceKind.WEB_SEARCH: 0, SourceKind.RSS: 1}
+SOURCE_ORDER = {SourceKind.WEB_SEARCH: 0, SourceKind.RSS: 1,
+                SourceKind.INSTAGRAM_HASHTAG: 2, SourceKind.INSTAGRAM_ACCOUNT: 3}
 
 
 def collectors() -> dict:
     """Collector per source kind. Tests replace entries to stub providers."""
-    return {SourceKind.WEB_SEARCH: WebSearchCollector(), SourceKind.RSS: RSSCollector()}
+    return {SourceKind.WEB_SEARCH: WebSearchCollector(), SourceKind.RSS: RSSCollector(),
+            SourceKind.INSTAGRAM_HASHTAG: InstagramCollector(),
+            SourceKind.INSTAGRAM_ACCOUNT: InstagramCollector()}
 
 
 # --- Starting -----------------------------------------------------------------------------------
@@ -176,7 +180,7 @@ def collect(run: ResearchRun, ctx, stats: dict) -> bool:
                      f"Collecting {label} ({index} of {len(sources)})")
         now = timezone.now()
         collected = SaveResult()
-        available, reason = source_rules.availability(source.kind)
+        available, reason = source_rules.availability(source.kind, account)
         if not available:
             status = f"error:{reason}"
         else:

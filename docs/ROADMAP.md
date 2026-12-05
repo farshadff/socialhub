@@ -4,6 +4,8 @@ Prepared 2026-11-22, revised 2026-11-22 to split delivery into two phases. Sourc
 
 All estimates in this document are planning estimates in ideal working days. The team that will build it has not checked them.
 
+> **Implementation status (December 2026):** the original phases below are planning history. The content engine is implemented, and public Instagram trend research uses Meta Unified Login for hashtag and professional-account signals. Automated publishing and Instagram metrics remain future work. See [INSTAGRAM-INTEGRATION.md](INSTAGRAM-INTEGRATION.md) for current setup.
+
 ## 0. Phases
 
 The MVP is built in two phases. **Phase 1 is the plan to build now.**
@@ -110,7 +112,7 @@ BE = backend days, FE = frontend days, QA = test days beyond the tests each task
 | **E02** | **Trend research** | | **6.5** | **5** | |
 | E02-S01 | Research sources watchlist | Must | 1 | 1.5 | |
 | E02-S02 | Collect signals from web search, RSS and manual entry | Must | 3 | 0.5 | |
-| E02-S03 | Collect public Instagram signals | Phase 2 | — | — | |
+| E02-S03 | Collect public Instagram signals | Implemented (Meta access gated) | — | — | |
 | E02-S04 | Synthesize signals into topics and hooks | Must | 2 | 0 | |
 | E02-S05 | Research workspace | Must | 0.5 | 3 | |
 | **E03** | **Content selection** | | **9** | **8.5** | |
@@ -255,7 +257,7 @@ Phase 2 connects Social Hub to Meta's official Instagram API with Instagram Logi
 | [E09-S01](epics/E09-analytics-refresh/S01-post-metric-snapshots.md) | Metric collector at every checkpoint (1 h … 7 d) through the insights API | 3 · 0 |
 | [E09-S02](epics/E09-analytics-refresh/S02-follower-tracking.md) | Daily follower snapshot through the API | 1 · 0 |
 | E08-S01, E08-S02, E09-S03, E11 additions | Connection and capability gates in scheduling; "Publish now" and "Retry" on the calendar; "Refresh metrics"; Meta settings, public bucket and egress in deployment; API failure scenarios in acceptance | about 1.5 · 1 · QA 1 |
-| [E02-S03](epics/E02-trend-research/S03-instagram-public-signals.md) | Public hashtag and account signals; needs the Facebook Login adapter `graph_api_fb` | Not estimated |
+| [E02-S03](epics/E02-trend-research/S03-instagram-public-signals.md) | Public hashtag and account signals through Meta Unified Login | Implemented |
 
 Phase 2 starts with E00-S04's setup spike. If the company cannot use Meta's platform, Phase 1's manual route remains the product and nothing else changes.
 

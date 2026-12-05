@@ -320,6 +320,6 @@ Operations:
 | Many teams | Add `Workspace` and a foreign key on `InstagramAccount`; filter by membership | Every other table already hangs off the account |
 | More platforms | Add a platform field on the account model and a provider per platform | Pipeline, checks, analytics shape |
 | More formats | Add an entry to the format registry, a render template and provider method | Statuses, checks framework |
-| Instagram trend research | Add the `graph_api_fb` adapter (Facebook Login) for hashtag search and business discovery, then E02-S03 | Provider interface, research pipeline |
+| Instagram trend research | Implemented through Meta Unified Login for hashtag and professional-account signals | Provider interface, research pipeline |
 | Smarter selection and evaluation | Replace scoring functions; add embeddings | Candidate and evaluation tables |
 | Split into services | The apps already talk through service functions and job IDs | API contract |

@@ -2,7 +2,7 @@
 
 This is the reference for every table in the MVP. Story specifications refer to these names and must not redefine them. If a story needs a new field, add it here in the same change.
 
-It describes **Phase 1**, the plan to build now ([ROADMAP.md](ROADMAP.md) section 0): no Instagram API, posting by hand, metrics typed in. Tables, fields and enum values marked **(Phase 2)** belong to the Instagram API phase. Phase 2 tables are not created in Phase 1. Phase 2 fields and enum values that sit on Phase 1 tables are created with the table (so Phase 2 needs no change to them) but no Phase 1 code writes or reads them; they keep their defaults or stay null.
+The original model plan is described in [ROADMAP.md](ROADMAP.md). Current code also includes Meta Unified Login connections and Instagram research sources/signals; automated publishing and Instagram metrics remain unimplemented. Historical Phase 1/Phase 2 labels below describe the original plan and are not a complete implementation-status report.
 
 Conventions:
 
@@ -246,11 +246,18 @@ The link to content is `ContentItem.slot`. Open slots become `skipped` when the 
 | Field | Type | Notes |
 | --- | --- | --- |
 | `account` | FK | |
-| `kind` | enum | `web_search`, `rss`. `instagram_hashtag` and `instagram_account` are reserved for E02-S03 (Phase 2, Facebook Login adapter) and not accepted in Phase 1. (`manual` exists only on `TrendSignal.kind`; it cannot be a source.) |
-| `value` | text | Search query or feed URL |
+| `kind` | enum | `web_search`, `rss`, `instagram_hashtag`, `instagram_account`. (`manual` exists only on `TrendSignal.kind`; it cannot be a source.) |
+| `value` | text | Search query, feed URL, hashtag, or Instagram username |
 | `label` | text | |
 | `active` | bool | |
-| `last_run_at` / `last_status` | datetime / text, null | `ok`, `empty`, or `error:<code>` where code is one of `timeout`, `http_<status>`, `invalid_feed`, `blocked_url`, `provider_error`, `refused`, `provider_not_configured`, `not_supported` |
+| `last_run_at` / `last_status` | datetime / text, null | `ok`, `empty`, or `error:<code>`; Instagram codes include `not_connected`, `permission_missing`, `rate_limited`, `not_found`, and `hashtag_limit_reached` |
+
+### InstagramHashtagQuery
+
+One row per Instagram hashtag recently queried for an account through Meta. The unique
+account/hashtag row and `queried_at` timestamp preserve Meta's rolling limit of 30 distinct
+hashtags per seven days, including across Redis or container restarts. Expired rows are pruned
+during collection.
 
 ### ResearchRun
 
@@ -275,7 +282,7 @@ Unique on (`account`, `fingerprint`).
 | `account` | FK | |
 | `run` | FK ResearchRun, null | Null for manual signals added outside a run |
 | `source` | FK ResearchSource, null | |
-| `kind` | enum | `web_search`, `rss`, `manual`. The Instagram kinds are reserved, as on `ResearchSource.kind` |
+| `kind` | enum | `web_search`, `rss`, `instagram_hashtag`, `instagram_account`, `manual` |
 | `url` | text | The original source link |
 | `title` | text | |
 | `excerpt` | text | At most 1,000 characters |

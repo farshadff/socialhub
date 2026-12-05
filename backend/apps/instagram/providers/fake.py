@@ -330,7 +330,7 @@ class FakeProvider:
         _save(account_id, state)
         return grant
 
-    def verify(self, token: str) -> VerifyResult:
+    def verify(self, token: str, *, expected_username: str | None = None) -> VerifyResult:
         account_id, state = self._call(token, "verify")
         profile = state.get("profile") or {}
         username = profile.get("username")

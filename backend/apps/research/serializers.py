@@ -37,9 +37,10 @@ class ResearchSourceSerializer(serializers.ModelSerializer):
 
     def _availability(self, obj):
         cache = self.context.setdefault("_availability", {})
-        if obj.kind not in cache:
-            cache[obj.kind] = source_rules.availability(obj.kind)
-        return cache[obj.kind]
+        key = (obj.kind, obj.account_id)
+        if key not in cache:
+            cache[key] = source_rules.availability(obj.kind, obj.account)
+        return cache[key]
 
     def get_available(self, obj) -> bool:
         return self._availability(obj)[0]

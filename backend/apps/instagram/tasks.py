@@ -68,7 +68,7 @@ def verify_connection(ctx: JobContext, force: bool = False, **payload) -> None:
     ctx.progress(40, "Checking the account on Instagram")
     try:
         with account_session(account_id) as (provider, token):
-            result = provider.verify(token)
+            result = provider.verify(token, expected_username=connection.account.handle)
     except (TokenInvalid, PermissionMissing) as error:
         services.report_connection_error(account_id, error)
         _fail(ctx, services.job_error_code(error), _status_result(account_id))
@@ -107,7 +107,8 @@ def refresh_connection_token(ctx: JobContext, **payload) -> None:
                 ctx.succeed({"connection_status": status})
                 return
             ctx.progress(80, "Checking the account on Instagram")
-            result = provider.verify(grant.access_token)
+            result = provider.verify(grant.access_token,
+                                     expected_username=connection.account.handle)
     except (TokenInvalid, PermissionMissing) as error:
         services.report_connection_error(account_id, error)
         _fail(ctx, services.job_error_code(error), _refresh_result(account_id))

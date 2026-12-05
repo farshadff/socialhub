@@ -30,6 +30,9 @@ from .providers.base import (
     CAPABILITY_KEYS,
     PROFESSIONAL_ACCOUNT_TYPES,
     SCOPE_BASIC,
+    SCOPE_GRAPH_BASIC,
+    SCOPE_GRAPH_INSIGHTS,
+    SCOPE_GRAPH_PUBLISH,
     SCOPE_INSIGHTS,
     SCOPE_PUBLISH,
     AccountBusy,
@@ -96,9 +99,16 @@ def compute_capabilities(provider: str, scopes, account_type) -> dict[str, bool]
     if provider == Provider.MANUAL:
         return default_capabilities()
     scopes = set(scopes or ())
-    publish = SCOPE_PUBLISH in scopes and account_type in PROFESSIONAL_ACCOUNT_TYPES
+    graph_api = provider == Provider.GRAPH_API
+    basic_scope = SCOPE_GRAPH_BASIC if graph_api else SCOPE_BASIC
+    publish_scope = SCOPE_GRAPH_PUBLISH if graph_api else SCOPE_PUBLISH
+    insights_scope = SCOPE_GRAPH_INSIGHTS if graph_api else SCOPE_INSIGHTS
+    publish = (not graph_api and publish_scope in scopes
+               and account_type in PROFESSIONAL_ACCOUNT_TYPES)
     capabilities = {"publish_feed": publish, "publish_reel": publish, "publish_story": publish,
-                    "insights": SCOPE_INSIGHTS in scopes}
+                    "insights": not graph_api and insights_scope in scopes,
+                    "research": (graph_api and basic_scope in scopes
+                                 and settings.SOCIALHUB_IG_RESEARCH_ENABLED)}
     # An override can only switch a capability off: Social Hub cannot grant what Instagram
     # did not (for example `{"graph_api": {"publish_story": false}}` after a failed spike row).
     overrides = (settings.SOCIALHUB_IG_CAPABILITY_OVERRIDES or {}).get(provider) or {}
@@ -343,7 +353,7 @@ def _complete(account: InstagramAccount, data: dict, params) -> None:
     except InstagramError as error:
         raise _provider_failure(error, "oauth_exchange_failed") from None
     try:  # step 4
-        result = provider.verify(grant.access_token)
+        result = provider.verify(grant.access_token, expected_username=account.handle)
     except InstagramError as error:
         raise _provider_failure(error, "permission_missing") from None
     # step 5
@@ -356,7 +366,8 @@ def _complete(account: InstagramAccount, data: dict, params) -> None:
     if result.account_type not in PROFESSIONAL_ACCOUNT_TYPES:  # step 6
         raise _CallbackFailure("not_professional")
     scopes = list(result.scopes if result.scopes is not None else (grant.scopes or []))
-    if SCOPE_BASIC not in scopes:  # step 7
+    basic_scope = SCOPE_GRAPH_BASIC if data["provider"] == Provider.GRAPH_API else SCOPE_BASIC
+    if basic_scope not in scopes:  # step 7
         raise _CallbackFailure("permission_missing")
     _store_connection(account, data["provider"], grant, result, scopes)
 
@@ -406,7 +417,8 @@ def apply_verify(account_id: int, result: VerifyResult) -> tuple[str, str | None
         elif result.account_type not in PROFESSIONAL_ACCOUNT_TYPES:
             problem = "not_professional"
         scopes = list(result.scopes) if result.scopes is not None else list(connection.scopes)
-        if problem is None and SCOPE_BASIC not in scopes:
+        basic_scope = SCOPE_GRAPH_BASIC if connection.provider == Provider.GRAPH_API else SCOPE_BASIC
+        if problem is None and basic_scope not in scopes:
             problem = "permission_missing"
 
         if not connection.ig_user_id:

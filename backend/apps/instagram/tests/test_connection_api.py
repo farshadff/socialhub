@@ -16,7 +16,7 @@ from .helpers import connection_of, connection_url
 pytestmark = pytest.mark.django_db
 
 EMPTY_CAPABILITIES = {"publish_feed": False, "publish_reel": False, "publish_story": False,
-                      "insights": False}
+                      "insights": False, "research": False}
 
 
 def test_get_disconnected_shape(operator_api):
@@ -131,7 +131,7 @@ def test_patch_archived_account(admin_api):
 
 
 def test_patch_graph_api_is_rejected_cleanly(admin_api):
-    """graph_api is a reserved value until its adapter exists: 503, nothing stored."""
+    """Without Meta settings, choosing graph_api returns 503 and stores nothing."""
     account = make_account()
     response = admin_api.patch(connection_url(account), {"provider": "graph_api"}, format="json")
     assert response.status_code == 503

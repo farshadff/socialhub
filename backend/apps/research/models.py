@@ -9,12 +9,34 @@ from apps.core.models import TimestampedModel
 class SourceKind(models.TextChoices):
     WEB_SEARCH = "web_search", "Web search"
     RSS = "rss", "RSS feed"
+    INSTAGRAM_HASHTAG = "instagram_hashtag", "Instagram hashtag"
+    INSTAGRAM_ACCOUNT = "instagram_account", "Instagram account"
 
 
 class SignalKind(models.TextChoices):
     WEB_SEARCH = "web_search", "Web search"
     RSS = "rss", "RSS feed"
+    INSTAGRAM_HASHTAG = "instagram_hashtag", "Instagram hashtag"
+    INSTAGRAM_ACCOUNT = "instagram_account", "Instagram account"
     MANUAL = "manual", "Manual"
+
+
+class InstagramHashtagQuery(TimestampedModel):
+    """Hashtag usage ledger for Meta's rolling unique-hashtag limit."""
+
+    account = models.ForeignKey("accounts.InstagramAccount", on_delete=models.CASCADE,
+                                related_name="instagram_hashtag_queries")
+    hashtag = models.CharField(max_length=30)
+    queried_at = models.DateTimeField()
+
+    class Meta:
+        ordering = ["-queried_at"]
+        constraints = [
+            models.UniqueConstraint(fields=["account", "hashtag"],
+                                    name="ig_hashtag_query_unique_account"),
+        ]
+        indexes = [models.Index(fields=["account", "-queried_at"],
+                                name="ig_hashtag_query_acct_time")]
 
 
 class ResearchSource(TimestampedModel):

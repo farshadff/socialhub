@@ -91,6 +91,6 @@ On a fresh checkout with the documented environment variables:
 - `Workspace` above `InstagramAccount` for multiple teams.
 - A real user administration page and password reset.
 - Phase 2: the Instagram connection (E00-S04): `AccountConnection`, the provider layer, Instagram Login, encrypted tokens, the Connection tab, the `publishing_enabled` switch, and the `instagram` block on the System page.
-- The Facebook Login adapter (`graph_api_fb`) for public research signals (E02-S03), behind the provider interface E00-S04 adds.
+- Public research signals (E02-S03) use the Meta `graph_api` provider and the account connection from E00-S04.
 - Spend caps on top of the `AIRun` cost data.
 - A generic audit log fed by the same service functions that already write `ContentEvent`.

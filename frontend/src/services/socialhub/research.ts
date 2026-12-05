@@ -1,7 +1,11 @@
 import { api, type Page } from './http';
 import type { Job, JobStatus } from './jobs';
 
-export type SourceKind = 'web_search' | 'rss';
+export type SourceKind =
+  | 'web_search'
+  | 'rss'
+  | 'instagram_hashtag'
+  | 'instagram_account';
 export type SignalKind = SourceKind | 'manual';
 export type Format = 'reel' | 'story' | 'feed_post';
 export type TopicStatus = 'new' | 'shortlisted' | 'dismissed' | 'used';

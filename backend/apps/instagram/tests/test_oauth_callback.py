@@ -70,7 +70,8 @@ def test_fake_ok_connects_the_account(admin_api, account):
     assert connection.token_refreshed_at.isoformat().startswith("2026-11-24T09:15:00")
     assert connection.last_verified_at is not None
     assert connection.capabilities == {"publish_feed": True, "publish_reel": True,
-                                       "publish_story": True, "insights": True}
+                                       "publish_story": True, "insights": True,
+                                       "research": False}
     assert len(connection.scopes) == 3
     assert connection.last_error_code is None
 
@@ -196,7 +197,8 @@ def test_partial_permissions_still_connect(admin_api, account):
     assert body["status"] == "connected"
     assert body["scopes"] == ["instagram_business_basic", "instagram_business_content_publish"]
     assert body["capabilities"] == {"publish_feed": True, "publish_reel": True,
-                                    "publish_story": True, "insights": False}
+                                    "publish_story": True, "insights": False,
+                                    "research": False}
 
 
 @pytest.mark.parametrize("scenario, expected", [
@@ -277,9 +279,11 @@ def test_connect_errors(admin_api, operator_api, account):
 
 
 def test_connect_with_graph_api_is_provider_not_configured(admin_api, account, settings):
-    """graph_api is reserved: no adapter yet, so connect is 503 with the missing settings."""
+    """The adapter requires complete Meta app, Unified Login and HTTPS callback settings."""
     settings.SOCIALHUB_META_APP_ID = "1234567890"
     settings.SOCIALHUB_META_APP_SECRET = ""
+    settings.SOCIALHUB_META_CONFIG_ID = ""
+    settings.SOCIALHUB_META_REDIRECT_URI = ""
     settings.SOCIALHUB_IG_API_VERSION = ""
     AccountConnection.objects.filter(account=account).update(provider="graph_api")
     response = admin_api.post(connection_url(account, "connect/"))
@@ -288,6 +292,7 @@ def test_connect_with_graph_api_is_provider_not_configured(admin_api, account, s
     assert error["code"] == "provider_not_configured"
     assert error["details"]["provider"] == "graph_api"
     assert error["details"]["missing"] == ["SOCIALHUB_META_APP_SECRET",
+                                           "SOCIALHUB_META_CONFIG_ID",
+                                           "SOCIALHUB_META_REDIRECT_URI",
                                            "SOCIALHUB_IG_API_VERSION"]
-    assert error["details"]["reason"] == "adapter_not_built"
     assert admin_api.get(connection_url(account)).json()["provider_configured"] is False

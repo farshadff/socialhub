@@ -492,8 +492,8 @@ paths:
         default:
           $ref: "#/components/responses/ApiError"
   # E00-S04: Instagram connection and the public OAuth callback. `{id}` is the account ID.
-  # `graph_api` is a reserved provider until its adapter exists: choosing or connecting it
-  # answers `503 provider_not_configured` with `details.reason = "adapter_not_built"`.
+  # `graph_api` is implemented with Meta Unified Login. It answers `503 provider_not_configured`
+  # with the missing Meta settings until the server is configured.
   /api/v1/accounts/{id}/connection/:
     parameters:
       - { name: id, in: path, required: true, schema: { type: integer } }
@@ -512,7 +512,7 @@ paths:
       operationId: chooseConnectionProvider
       description: >-
         Admin only. Changes the provider only while `disconnected`. `manual` connects at once
-        with every capability false; `fake` (and later `graph_api`) only stores the choice.
+        with every capability false; `fake` and configured `graph_api` store the choice.
         Choosing the current provider again changes nothing (except `manual` on a
         disconnected connection, which connects it).
       requestBody:
@@ -673,7 +673,7 @@ paths:
       operationId: listResearchSources
       parameters:
         - { $ref: "#/components/parameters/E02Account" }
-        - { name: kind, in: query, schema: { type: string }, description: "Comma-separated: web_search, rss" }
+        - { name: kind, in: query, schema: { type: string }, description: "Comma-separated: web_search, rss, instagram_hashtag, instagram_account" }
         - { name: active, in: query, schema: { type: boolean } }
         - { name: ordering, in: query, schema: { type: string, enum: [kind, label, -last_run_at], default: "kind,label" } }
         - { $ref: "#/components/parameters/E02Page" }
@@ -768,7 +768,7 @@ paths:
         - { name: id, in: query, schema: { type: integer }, description: One signal, for linking to an existing duplicate }
         - { name: run, in: query, schema: { type: integer } }
         - { name: source, in: query, schema: { type: integer } }
-        - { name: kind, in: query, schema: { type: string }, description: "Comma-separated: web_search, rss, manual" }
+        - { name: kind, in: query, schema: { type: string }, description: "Comma-separated: web_search, rss, instagram_hashtag, instagram_account, manual" }
         - { name: topic, in: query, schema: { type: integer } }
         - { name: unassigned, in: query, schema: { type: boolean } }
         - { name: q, in: query, schema: { type: string } }
@@ -1797,15 +1797,16 @@ components:
     ConnectionProvider:
       type: string
       enum: [graph_api, manual, fake]
-      description: "`graph_api` is reserved until its adapter exists (never `provider_configured`)."
+      description: "The official Meta Unified Login adapter currently supports trend research only."
     ConnectionCapabilities:
       type: object
-      required: [publish_feed, publish_reel, publish_story, insights]
+      required: [publish_feed, publish_reel, publish_story, insights, research]
       properties:
         publish_feed: { type: boolean }
         publish_reel: { type: boolean }
         publish_story: { type: boolean }
         insights: { type: boolean }
+        research: { type: boolean }
     AccountConnection:
       type: object
       required: [account, provider, provider_configured, allowed_providers, status, ig_user_id, username, account_type, has_token, token_expires_at, token_refreshed_at, scopes, capabilities, last_verified_at, last_error_code, last_error_at, active_job, updated_at]
@@ -1823,7 +1824,7 @@ components:
         token_refreshed_at: { type: [string, "null"], format: date-time }
         scopes:
           type: array
-          items: { type: string, enum: [instagram_business_basic, instagram_business_content_publish, instagram_business_manage_insights] }
+          items: { type: string, description: "Granted Meta permissions, including instagram_basic for Unified Login research" }
         capabilities: { $ref: "#/components/schemas/ConnectionCapabilities" }
         last_verified_at: { type: [string, "null"], format: date-time }
         last_error_code: { type: [string, "null"], enum: [token_invalid, permission_missing, account_mismatch, not_professional, rate_limited, provider_error, null] }
@@ -1839,9 +1840,9 @@ components:
       type: object
       properties:
         account: { type: integer }
-        kind: { type: string, enum: [web_search, rss], description: Cannot change after creation }
-        value: { type: string, description: "Search query (3-200 characters) or http(s) feed URL (at most 500, not localhost or an IP)" }
-        label: { type: string, maxLength: 80, description: Empty means the query or the feed host }
+        kind: { type: string, enum: [web_search, rss, instagram_hashtag, instagram_account], description: Cannot change after creation }
+        value: { type: string, description: "Search query (3-200 characters), public http(s) feed URL (at most 500), hashtag (up to 30 letters, numbers or underscores), or Instagram username/profile URL" }
+        label: { type: string, maxLength: 80, description: Empty means the query, feed host, hashtag or username }
         active: { type: boolean, default: true }
     ResearchSource:
       type: object
@@ -1849,14 +1850,14 @@ components:
       properties:
         id: { type: integer }
         account: { type: integer }
-        kind: { type: string, enum: [web_search, rss] }
+        kind: { type: string, enum: [web_search, rss, instagram_hashtag, instagram_account] }
         value: { type: string }
         label: { type: string }
         active: { type: boolean }
         last_run_at: { type: [string, "null"], format: date-time }
         last_status: { type: [string, "null"], description: "ok, empty or error:<code>" }
         available: { type: boolean }
-        unavailable_reason: { type: [string, "null"], enum: [provider_not_configured, null] }
+        unavailable_reason: { type: [string, "null"], enum: [provider_not_configured, feature_disabled, not_connected, permission_missing, null] }
         created_at: { type: string, format: date-time }
         updated_at: { type: string, format: date-time }
     ResearchSourcePage:
@@ -1924,7 +1925,7 @@ components:
         source:
           type: [object, "null"]
           properties: { id: { type: integer }, kind: { type: string }, label: { type: string } }
-        kind: { type: string, enum: [web_search, rss, manual] }
+        kind: { type: string, enum: [web_search, rss, instagram_hashtag, instagram_account, manual] }
         url: { type: string }
         title: { type: string }
         excerpt: { type: string }

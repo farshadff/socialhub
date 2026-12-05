@@ -29,7 +29,7 @@ import {
   updateSource,
 } from '@/services/socialhub/research';
 import { notifyError } from '@/utils/errorText';
-import { limitReachedText } from './constants';
+import { limitReachedText, sourceAvailabilityText } from './constants';
 import SourceFormModal from './SourceFormModal';
 import {
   ExternalLink,
@@ -145,7 +145,7 @@ const SourcesTab: React.FC<TabProps> = ({
         <Space size={4} wrap>
           <SourceResultTag status={row.last_status} />
           {row.available ? null : (
-            <Tooltip title="The AI provider is not configured.">
+            <Tooltip title={sourceAvailabilityText(row.unavailable_reason)}>
               <Tag color="warning" tabIndex={0}>
                 Not available
               </Tag>
@@ -259,6 +259,8 @@ const SourcesTab: React.FC<TabProps> = ({
             options={[
               { value: 'web_search', label: 'Web search' },
               { value: 'rss', label: 'RSS feed' },
+              { value: 'instagram_hashtag', label: 'Instagram hashtag' },
+              { value: 'instagram_account', label: 'Instagram account' },
             ]}
           />,
           <Select<ActiveFilter>

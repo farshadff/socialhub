@@ -1,6 +1,6 @@
 """The Instagram provider interface, result types and errors (INSTAGRAM-INTEGRATION.md section 7).
 
-Every adapter (`fake`, `manual`; `graph_api` later) implements `InstagramProvider` and raises only
+Every adapter (`fake`, `manual`, `graph_api`) implements `InstagramProvider` and raises only
 the errors below. Error messages are safe: they never contain a token, the app secret or an
 OAuth code.
 
@@ -18,9 +18,12 @@ from typing import Any, ClassVar, Protocol, runtime_checkable
 SCOPE_BASIC = "instagram_business_basic"
 SCOPE_PUBLISH = "instagram_business_content_publish"
 SCOPE_INSIGHTS = "instagram_business_manage_insights"
+SCOPE_GRAPH_BASIC = "instagram_basic"
+SCOPE_GRAPH_PUBLISH = "instagram_content_publish"
+SCOPE_GRAPH_INSIGHTS = "instagram_manage_insights"
 ALL_SCOPES = (SCOPE_BASIC, SCOPE_PUBLISH, SCOPE_INSIGHTS)
 PROFESSIONAL_ACCOUNT_TYPES = ("BUSINESS", "MEDIA_CREATOR")
-CAPABILITY_KEYS = ("publish_feed", "publish_reel", "publish_story", "insights")
+CAPABILITY_KEYS = ("publish_feed", "publish_reel", "publish_story", "insights", "research")
 
 CONTAINER_KINDS = ("feed_image", "reel", "story_image", "story_video")
 CONTAINER_STATUSES = ("IN_PROGRESS", "FINISHED", "ERROR", "EXPIRED", "PUBLISHED")
@@ -33,7 +36,7 @@ FORMATS = ("feed_post", "reel", "story")
 @dataclass(frozen=True)
 class TokenGrant:
     access_token: str = field(repr=False)
-    expires_at: datetime
+    expires_at: datetime | None
     user_id: str
     scopes: list[str] | None
 
@@ -224,7 +227,7 @@ class InstagramProvider(Protocol):
     def exchange_code(self, *, code: str, redirect_uri: str,
                       account_id: int | None = None) -> TokenGrant: ...
     def refresh_token(self, token: str) -> TokenGrant: ...
-    def verify(self, token: str) -> VerifyResult: ...
+    def verify(self, token: str, *, expected_username: str | None = None) -> VerifyResult: ...
 
     # publishing
     def publishing_quota(self, token: str) -> Quota: ...
@@ -241,3 +244,10 @@ class InstagramProvider(Protocol):
     # analytics
     def media_insights(self, token: str, media_id: str, fmt: str) -> InsightsResult: ...
     def account_stats(self, token: str) -> AccountStats: ...
+
+    # trend research
+    def hashtag_search(self, token: str, *, user_id: str, hashtag: str) -> str: ...
+    def hashtag_media(self, token: str, *, user_id: str, hashtag_id: str,
+                      edge: str, limit: int = 9) -> list[dict[str, Any]]: ...
+    def business_discovery(self, token: str, *, user_id: str,
+                           username: str, limit: int = 6) -> dict[str, Any]: ...

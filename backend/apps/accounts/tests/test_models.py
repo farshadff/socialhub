@@ -45,7 +45,8 @@ def test_create_account_creates_brand_and_disconnected_connection():
     assert connection.provider == "fake"
     assert connection.status == "disconnected"
     assert connection.capabilities == {"publish_feed": False, "publish_reel": False,
-                                       "publish_story": False, "insights": False}
+                                       "publish_story": False, "insights": False,
+                                       "research": False}
     assert connection.has_token is False
 
 

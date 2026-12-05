@@ -32,6 +32,14 @@ const VALUE_COPY: Record<SourceKind, { label: string; placeholder: string }> = {
     placeholder: 'e.g. specialty coffee trends',
   },
   rss: { label: 'Feed address', placeholder: 'https://example.com/feed/' },
+  instagram_hashtag: {
+    label: 'Hashtag',
+    placeholder: 'e.g. specialtycoffee',
+  },
+  instagram_account: {
+    label: 'Instagram username',
+    placeholder: 'e.g. bluebottle',
+  },
 };
 
 export type SourceFormModalProps = {
@@ -135,6 +143,8 @@ const SourceFormModal: React.FC<SourceFormModalProps> = ({
         options={[
           { value: 'web_search', label: 'Web search' },
           { value: 'rss', label: 'RSS feed' },
+          { value: 'instagram_hashtag', label: 'Instagram hashtag' },
+          { value: 'instagram_account', label: 'Instagram account' },
         ]}
         fieldProps={{
           onChange: () => form.setFields([{ name: 'value', errors: [] }]),

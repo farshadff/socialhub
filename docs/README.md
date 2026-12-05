@@ -6,12 +6,14 @@ The MVP-*.md and MVP-*.csv files in the repository root describe an earlier, wid
 
 ## Phases
 
-The plan is built in two phases (details in [ROADMAP.md](ROADMAP.md) section 0):
+The original roadmap describes two phases (details in [ROADMAP.md](ROADMAP.md) section 0). Current implementation status:
 
-- **Phase 1 — Content engine (build now).** AI agents and the operator panel: weekly plan, research, feed reading and analysis, selection, briefs, scripts, asset and copy production, quality checks, scheduling, manual posting with a posting pack, manual metric entry, evaluation and the feedback loops. No Instagram API.
-- **Phase 2 — Instagram API (next).** Account connection through Meta's Instagram API, automated publishing with verify-before-retry, automatic metrics and follower counts.
+- The content engine and operator panel are implemented.
+- Public Instagram trend research uses Meta Unified Login for hashtag and professional-account signals.
+- Instagram account connection through Meta is available for the official provider.
+- Automated publishing and Instagram metrics remain unimplemented; manual posting and metric entry remain available.
 
-Files and stories that belong to Phase 2 say so at the top. Everything else is Phase 1.
+The roadmap and story estimates remain useful as the original delivery plan; this status note records later implementation work.
 
 ## Start here
 
@@ -22,7 +24,7 @@ Files and stories that belong to Phase 2 say so at the top. Everything else is P
 | [DATA-MODEL.md](DATA-MODEL.md) | Every table, field and enum |
 | [API.md](API.md) | API conventions and the full endpoint index |
 | [AI-INTEGRATION.md](AI-INTEGRATION.md) | How Claude and OpenAI are called, the task list, prompts, cost logging |
-| [INSTAGRAM-INTEGRATION.md](INSTAGRAM-INTEGRATION.md) | **Phase 2.** The official Instagram API (Instagram Login): Meta app setup, OAuth and tokens, publishing, verification, metrics, the manual fallback |
+| [INSTAGRAM-INTEGRATION.md](INSTAGRAM-INTEGRATION.md) | Meta Unified Login setup and current Instagram connection/research implementation; broader publishing and metrics design |
 | [DESIGN-SYSTEM.md](DESIGN-SYSTEM.md) | Panel layout, tokens, components, page states, navigation map |
 | [openapi.yaml](openapi.yaml) | The machine-readable contract for endpoints that already exist |
 

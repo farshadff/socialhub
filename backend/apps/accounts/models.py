@@ -172,7 +172,7 @@ def default_provider():
 
 def default_capabilities():
     return {"publish_feed": False, "publish_reel": False, "publish_story": False,
-            "insights": False}
+            "insights": False, "research": False}
 
 
 class AccountConnection(TimestampedModel):

@@ -58,11 +58,12 @@ def test_providers_implement_the_interface():
     assert get_provider("fake") is get_provider("fake")
 
 
-def test_graph_api_is_reserved_and_not_configured():
+def test_graph_api_requires_meta_configuration():
     with pytest.raises(ProviderNotConfigured) as caught:
         get_provider("graph_api")
     assert caught.value.provider == "graph_api"
-    assert caught.value.reason == "adapter_not_built"
+    assert "SOCIALHUB_META_APP_ID" in caught.value.missing
+    assert "SOCIALHUB_META_CONFIG_ID" in caught.value.missing
     with pytest.raises(ProviderNotConfigured):
         get_provider("instagrapi")
 

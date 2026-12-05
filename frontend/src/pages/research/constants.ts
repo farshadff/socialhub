@@ -12,6 +12,8 @@ export const TAB_KEYS: TabKey[] = ['topics', 'signals', 'sources', 'runs'];
 export const KIND_LABEL: Record<SignalKind, string> = {
   web_search: 'Web search',
   rss: 'RSS feed',
+  instagram_hashtag: 'Instagram hashtag',
+  instagram_account: 'Instagram account',
   manual: 'Manual',
 };
 
@@ -31,15 +33,34 @@ export const TOPIC_STATUS_LABEL: Record<TopicStatus, string> = {
 export const ACTIVE_LIMIT: Record<SourceKind, number> = {
   web_search: 8,
   rss: 15,
+  instagram_hashtag: 5,
+  instagram_account: 5,
 };
 
 export const LIMIT_KIND_TEXT: Record<SourceKind, string> = {
   web_search: 'web search',
   rss: 'RSS feed',
+  instagram_hashtag: 'Instagram hashtag',
+  instagram_account: 'Instagram account',
 };
 
 export const limitReachedText = (kind: SourceKind) =>
   `You can have at most ${ACTIVE_LIMIT[kind]} active ${LIMIT_KIND_TEXT[kind]} sources. Deactivate one first.`;
+
+export function sourceAvailabilityText(reason: string | null): string {
+  switch (reason) {
+    case 'feature_disabled':
+      return 'Instagram research is disabled in the server configuration.';
+    case 'not_connected':
+      return 'Connect this brand account to Instagram through the Meta provider.';
+    case 'permission_missing':
+      return 'The connected account needs Meta permission for Instagram public content.';
+    case 'provider_not_configured':
+      return 'The required data provider is not configured on the server.';
+    default:
+      return 'This source is not available for research.';
+  }
+}
 
 /** Tooltip text for a source's `last_status` (E02-S01 Panel). */
 export function sourceStatusText(status: string | null): string | null {
@@ -60,7 +81,21 @@ export function sourceStatusText(status: string | null): string | null {
     case 'refused':
       return 'The AI declined this search. Rephrase the query.';
     case 'provider_not_configured':
-      return 'The AI provider is not configured.';
+      return 'The required data provider is not configured on the server.';
+    case 'feature_disabled':
+      return 'Instagram trend research is disabled in the server configuration.';
+    case 'not_connected':
+      return 'Connect a supported Instagram professional account first.';
+    case 'permission_missing':
+      return 'Meta has not granted the Instagram public-content permission required for research.';
+    case 'hashtag_limit_reached':
+      return 'This Instagram account has reached Meta’s limit of 30 unique hashtags in seven days.';
+    case 'rate_limited':
+      return 'The Instagram provider hit its request limit. Try again later.';
+    case 'not_found':
+      return 'Instagram did not return public content for this source.';
+    case 'not_supported':
+      return 'This Instagram connection does not support public trend research.';
     default:
       return 'The source could not be read.';
   }

@@ -257,9 +257,8 @@ STATICFILES_DIRS = [("fonts", BASE_DIR / "apps" / "core" / "fonts" / "files")]
 # E00-S04: Instagram connection (docs/INSTAGRAM-INTEGRATION.md section 9).
 INSTALLED_APPS += ["apps.instagram"]
 _IG_PROVIDERS = ("graph_api", "manual", "fake")
-# Providers with an adapter. TODO(E00-S04-BE2): add `graph_api` once its adapter exists
-# (docs/INSTAGRAM-INTEGRATION.md sections 7-8); until then it is a reserved value only.
-SOCIALHUB_IG_IMPLEMENTED_PROVIDERS = ("manual", "fake")
+# The Graph API adapter uses Meta's Instagram API with Unified Login.
+SOCIALHUB_IG_IMPLEMENTED_PROVIDERS = ("manual", "fake", "graph_api")
 _IG_LOCAL = DEBUG or SOCIALHUB_TEST_DATABASE
 
 
@@ -299,11 +298,14 @@ def _ig_encryption_keys() -> list[str]:
 SOCIALHUB_ENCRYPTION_KEY = _ig_encryption_keys()
 SOCIALHUB_META_APP_ID = os.environ.get("SOCIALHUB_META_APP_ID", "").strip()
 SOCIALHUB_META_APP_SECRET = os.environ.get("SOCIALHUB_META_APP_SECRET", "").strip()
+SOCIALHUB_META_CONFIG_ID = os.environ.get("SOCIALHUB_META_CONFIG_ID", "").strip()
 SOCIALHUB_META_REDIRECT_URI = (
     os.environ.get("SOCIALHUB_META_REDIRECT_URI", "").strip()
-    or "http://localhost:8000/api/v1/instagram/oauth/callback/"
+    or ""
 )
 SOCIALHUB_IG_API_VERSION = os.environ.get("SOCIALHUB_IG_API_VERSION", "").strip()
+SOCIALHUB_IG_RESEARCH_ENABLED = os.environ.get("SOCIALHUB_IG_RESEARCH_ENABLED", "false").lower() \
+    in ("1", "true", "yes", "on")
 SOCIALHUB_IG_HTTP_PROXY = os.environ.get("SOCIALHUB_IG_HTTP_PROXY", "").strip()
 SOCIALHUB_IG_TOKEN_REFRESH_AFTER_DAYS = int(
     os.environ.get("SOCIALHUB_IG_TOKEN_REFRESH_AFTER_DAYS", "") or 7)
@@ -329,10 +331,8 @@ if SOCIALHUB_IG_DEFAULT_PROVIDER not in SOCIALHUB_IG_ALLOWED_PROVIDERS:
     raise ImproperlyConfigured(
         "SOCIALHUB_IG_DEFAULT_PROVIDER must be one of SOCIALHUB_IG_ALLOWED_PROVIDERS.")
 if SOCIALHUB_IG_DEFAULT_PROVIDER not in SOCIALHUB_IG_IMPLEMENTED_PROVIDERS:
-    # TODO(E00-S04-BE2): allow `graph_api` here when the adapter is built.
     raise ImproperlyConfigured(
-        "SOCIALHUB_IG_DEFAULT_PROVIDER must be fake or manual: the graph_api adapter is not "
-        "built yet (docs/INSTAGRAM-INTEGRATION.md).")
+        "SOCIALHUB_IG_DEFAULT_PROVIDER must name an implemented Instagram provider.")
 if not isinstance(SOCIALHUB_IG_CAPABILITY_OVERRIDES, dict):
     raise ImproperlyConfigured("SOCIALHUB_IG_CAPABILITY_OVERRIDES must be a JSON object.")
 # Rule 42: hosted environments that allow graph_api need the whole Meta app configuration.
@@ -340,7 +340,8 @@ if not _IG_LOCAL and "graph_api" in SOCIALHUB_IG_ALLOWED_PROVIDERS:
     import re as _re
 
     _missing = [name for name in ("SOCIALHUB_META_APP_ID", "SOCIALHUB_META_APP_SECRET",
-                                  "SOCIALHUB_IG_API_VERSION") if not globals()[name]]
+                                  "SOCIALHUB_META_CONFIG_ID", "SOCIALHUB_IG_API_VERSION")
+                if not globals()[name]]
     if _missing:
         raise ImproperlyConfigured(
             f"graph_api is allowed but {', '.join(_missing)} is not set; set it or remove "
@@ -349,8 +350,6 @@ if not _IG_LOCAL and "graph_api" in SOCIALHUB_IG_ALLOWED_PROVIDERS:
         raise ImproperlyConfigured("SOCIALHUB_META_REDIRECT_URI must start with https://.")
     if not _re.fullmatch(r"v\d+\.\d+", SOCIALHUB_IG_API_VERSION):
         raise ImproperlyConfigured("SOCIALHUB_IG_API_VERSION must look like v23.0.")
-    if SOCIALHUB_MEDIA_BACKEND != "s3":  # noqa: F821  (set by build_media_settings)
-        raise ImproperlyConfigured("graph_api needs SOCIALHUB_MEDIA_BACKEND=s3.")
 CELERY_BEAT_SCHEDULE.update({
     "instagram.refresh_tokens": {"task": "instagram.refresh_tokens",
                                  "schedule": crontab(hour=2, minute=15)},

@@ -1,16 +1,14 @@
 # Instagram integration
 
-> **Phase 2 — not built in Phase 1.** Phase 1 makes no calls to Instagram: there is no Meta app, no OAuth, no stored token and no `instagram` Django app. Every publication has `delivery = manual`; the operator posts from the posting pack and pastes the link ([E08-S05](epics/E08-schedule-and-publish/S05-post-by-hand.md)), and metrics and follower counts are typed in at the evaluation checkpoints ([E09-S03](epics/E09-analytics-refresh/S03-analytics-views.md), [E09-S04](epics/E09-analytics-refresh/S04-entry-checkpoints.md)). This document is the design for Phase 2. When Phase 2 starts, the `manual` provider below takes over the Phase 1 route unchanged, and the week-1 spike in E00-S04 becomes Phase 2's first task. See [ROADMAP.md](ROADMAP.md) section 8.
->
-> In the rest of this document, "the MVP" means the MVP with Phase 2 in place.
+> **Current status (December 2026).** Instagram trend research uses Meta's `graph_api` Unified Login adapter for hashtag and professional-account signals. Hashtag access is gated by the Meta app, a connected professional account and Instagram Public Content Access. Standard access is sufficient for development testing by app-role users; use with other users requires Meta review and the applicable advanced access. Publishing and insights are not implemented by this adapter.
 
-The MVP uses Meta's official Instagram Platform API: the **Instagram API with Instagram Login** (also called Business Login for Instagram). Everything Instagram-specific sits behind one provider interface, so a `manual` fallback or the Facebook Login variant of the API can be used per account without touching the rest of the product.
+The official research integration uses Meta's **Instagram API with Unified Login**, built on Facebook Login for Business. It calls `graph.facebook.com` and uses the `config_id` from the Login for Business configuration. Everything Instagram-specific sits behind one provider interface.
 
-Facts in this document come from Meta's developer documentation as of November 2026. Items marked **(confirm in setup)** could not be checked against the live documentation while this plan was written; E00-S04's setup spike confirms each one on a real account and records the result before dependent stories start.
+Meta's current documentation confirms that Unified Login supports hashtag search and business discovery. Use a test professional account in Development mode; public access for other clients requires the relevant App Review access.
 
 ## 1. What the workflow needs from Instagram
 
-| Need | Step | Official API (Instagram Login) | Manual provider |
+| Need | Step | Official API (Unified Login) | Manual provider |
 | --- | --- | --- | --- |
 | Publish a single-image feed post | 08 | Yes: image container, then publish | Operator posts by hand and pastes the link |
 | Publish a Reel with cover and caption | 08 | Yes: `REELS` container with video URL and cover | Same |
@@ -18,59 +16,64 @@ Facts in this document come from Meta's developer documentation as of November 2
 | Check whether a post is live before retrying | 08 | Yes: container status, recent media list, active stories list | Operator confirms |
 | Reach, views, likes, comments, saves, shares per post | 09 | Yes: media insights | Operator types the numbers |
 | Follower count per account | 09 | Yes: account fields | Operator types the number |
-| Public trend signals from hashtags and other accounts | 02 | **No.** Hashtag search and business discovery exist only in the Facebook Login variant | Operator adds signals by hand |
+| Public trend signals from hashtags and other professional accounts | 02 | Yes: hashtag search and business discovery, subject to Meta access | Operator adds signals by hand |
 
-Public Instagram trend signals (E02-S03) are therefore out of the MVP. Research uses web search, RSS feeds and manual signals. Section 8 describes how to add them later.
+Research uses the official adapter when Meta configuration and permissions are available; otherwise Instagram sources report why they are unavailable.
 
-## 2. Why Instagram Login
+## 2. Why Unified Login
 
-| | Instagram Login (chosen) | Facebook Login for Business |
+| | Unified Login (implemented for research) | Instagram Login |
 | --- | --- | --- |
-| Account requirement | Instagram professional account (Business or Creator) | Professional account linked to a Facebook Page, managed in a Meta Business portfolio |
-| Connect flow | Account owner signs in on Instagram and approves the app | Admin signs in with Facebook, picks Pages and Instagram accounts |
-| Host | `graph.instagram.com` | `graph.facebook.com` |
-| Permissions | `instagram_business_basic`, `instagram_business_content_publish`, `instagram_business_manage_insights` | `instagram_basic`, `instagram_content_publish`, `instagram_manage_insights`, `pages_show_list`, `pages_read_engagement`, `business_management` |
-| Publishing, insights, follower count | Yes | Yes |
-| Hashtag search, business discovery | No | Yes (hashtag search limited to 30 unique hashtags per account per rolling 7 days) |
-| Resumable video upload (no public URL needed) | Not documented for this path **(confirm in setup)** | Yes |
+| Account requirement | Instagram professional account shared through a business portfolio; no Facebook Page required | Instagram professional account (Business or Creator) |
+| Connect flow | Client signs in with Instagram or Facebook and shares assets | Account owner signs in with Instagram |
+| Host | `graph.facebook.com` | `graph.instagram.com` |
+| Permission used for research | `instagram_basic` plus Instagram Public Content Access approval for hashtags | `instagram_business_basic` |
+| Publishing and insights | Supported by Meta; not implemented by this adapter | Supported |
+| Hashtag search and business discovery | Supported; 30 unique hashtags per account per rolling 7 days | Not supported |
 
-Instagram Login needs the least setup per account and covers every MVP need. Its costs are the missing research features and the need to host media at a public URL (section 5).
+Unified Login is the recommended setup for new integrations and supports the research endpoints required here. The current adapter is research-only.
+
+## 2.1 Research access and review
+
+Social Hub uses Meta's Graph API for Instagram sources. Hashtag search uses `ig_hashtag_search`, then reads `top_media` and, when needed, `recent_media`. Researching a public professional account uses Business Discovery. This adapter does not provide arbitrary Instagram keyword search.
+
+For development testing, keep the app in Development mode and give the connecting user an app role (admin, developer or tester). Meta allows unreviewed permissions and features for app-role users. To connect other users in production, request `instagram_basic` Advanced Access and the Instagram Public Content Access feature through **App Review → Permissions and Features**. Meta's review submission needs working test instructions and a recording showing account connection and hashtag research. [Meta App Review guidance](https://developers.facebook.com/docs/resp-plat-initiatives/app-review/introduction/)
 
 ## 3. Meta app and access
 
 One Meta app serves every account. E00-S04's spike sets it up in week 1:
 
-1. A Meta developer account and a Meta app of type Business, owned by the company.
-2. Add the Instagram product with "API setup with Instagram business login". Register the redirect URI `https://{SOCIALHUB_DOMAIN}/api/v1/instagram/oauth/callback/` (plus `http://localhost:8000/...` for development).
-3. Request the three permissions in section 2.
-4. **Access level.** Every app starts with Standard Access. In development mode the app works for Instagram accounts whose owners have a role on the app (administrator, developer or Instagram tester). Because Social Hub manages only company accounts, the plan is to give each connected account a tester role and stay on Standard Access **(confirm in setup)**. If that is not possible, Advanced Access needs App Review, and usually Business Verification, which takes days to weeks. Start it in week 1 if needed.
-5. Record in the spike notes: app ID, app mode, granted permissions, the pinned Graph API version, and the result of each capability check in E00-S04.
+1. A Meta developer account and a Meta app owned by the business portfolio.
+2. Add the Instagram use case and select **API setup with Unified Login**. Create a Facebook Login for Business configuration that requests `instagram_basic`, then copy its `config_id`.
+3. Register an HTTPS callback URL ending in `/api/v1/instagram/oauth/callback/`. Meta requires HTTPS, including local development; use a development tunnel forwarding to Docker port 8000 and add its hostname to `DJANGO_ALLOWED_HOSTS`.
+4. Set `SOCIALHUB_META_APP_ID`, `SOCIALHUB_META_APP_SECRET`, `SOCIALHUB_META_CONFIG_ID`, `SOCIALHUB_META_REDIRECT_URI`, and a pinned `SOCIALHUB_IG_API_VERSION` in the backend environment. Set `SOCIALHUB_IG_RESEARCH_ENABLED=true` for app-role development testing after configuration.
+5. Invite the test professional account as an Instagram Tester and have it accept the invitation. Standard access is for app-role testing. Before connecting users without an app role, request Advanced Access for `instagram_basic` and approval for Instagram Public Content Access in App Review.
 
 ### Eligibility and network
 
 - **Developer eligibility.** Meta may not allow developer accounts, apps or Business Verification for people or companies in sanctioned countries. Confirm that the company can hold a Meta developer account and app **before** building on this integration. This is the first go/no-go item of the spike.
-- **Server egress.** Workers must reach `graph.instagram.com`, `api.instagram.com` and `www.instagram.com`. Host the backend where these are reachable, or route Instagram traffic through `SOCIALHUB_IG_HTTP_PROXY`.
-- **Admin browser.** The person connecting an account must be able to open `www.instagram.com` in their browser for the sign-in step.
-- **Media reachability.** Meta's servers download each media file from our storage (section 5), so the bucket must be on the public internet over HTTPS.
+- **Server egress.** Workers must reach `graph.facebook.com` and the login dialog. Route Graph API traffic through `SOCIALHUB_IG_HTTP_PROXY` if needed.
+- **Admin browser.** The person connecting an account must be able to complete the Instagram or Facebook login dialog.
+- **Media reachability.** Trend research does not download media, so it does not require public media storage.
 
 ## 4. Connecting an account and keeping the token
 
 ### Connect (OAuth)
 
-1. An admin clicks "Connect with Instagram" on the account's Connection tab. `POST /api/v1/accounts/{id}/connection/connect/` creates a random `state`, stores `{account_id, user_id}` under it in Redis for 10 minutes, and returns the authorize URL: `https://www.instagram.com/oauth/authorize` with `client_id`, `redirect_uri`, `response_type=code`, `scope` (the three permissions) and `state` **(confirm the exact URL in setup)**.
-2. The browser opens the URL. The account owner signs in to that Instagram account and approves.
+1. An admin clicks "Connect" on the account's Connection tab. `POST /api/v1/accounts/{id}/connection/connect/` creates a random `state`, stores `{account_id, user_id}` under it in Redis for 10 minutes, and returns the Facebook Login for Business URL containing `client_id`, `config_id`, `redirect_uri`, `response_type=code`, `display=popup`, `prompt=login`, and `state`.
+2. The browser opens the URL. The client signs in with Instagram or Facebook, selects its business portfolio and Instagram account, then approves the configuration.
 3. Instagram redirects to `GET /api/v1/instagram/oauth/callback/?code=…&state=…`. This endpoint is public. It:
    - rejects an unknown or expired `state` (`oauth_state_invalid`); with no account to return to, it redirects to `/settings/accounts?connect=error&code=oauth_state_invalid`;
-   - exchanges the code for a short-lived token (`POST https://api.instagram.com/oauth/access_token`), then exchanges that for a long-lived token (`GET https://graph.instagram.com/access_token?grant_type=ig_exchange_token`). Both calls happen server-side with the app secret;
-   - reads `GET /me?fields=user_id,username,account_type,name,profile_picture_url` and the granted permissions;
+   - exchanges the code server-side at `GET https://graph.facebook.com/{version}/oauth/access_token` using the app secret and configured redirect URI;
+   - reads `/me/permissions` and `/me/assigned_instagram_accounts`, then verifies the shared account's username;
    - requires the username to equal the account's `handle` (`account_mismatch`) and the account type to be professional (`not_professional`);
    - stores the token encrypted, with its expiry and scopes, sets the connection `connected` and records capabilities (section 7);
    - redirects the browser to `{SOCIALHUB_PANEL_URL}/settings/accounts/{id}?tab=connection&connect=success`, or `&connect=error&code={code}` on failure. (Locally the panel runs on port 5173 and the API on 8000, hence the separate setting.)
-4. A user who declines on Instagram's page comes back with an `error` parameter; the callback redirects with `code=oauth_denied`.
+4. A user who declines in the login dialog comes back with an `error` parameter; the callback redirects with `code=oauth_denied`.
 
 ### Token lifecycle
 
-- A long-lived token is valid for 60 days. `GET https://graph.instagram.com/refresh_access_token?grant_type=ig_refresh_token&access_token=…` returns a new 60-day token, but only for a token that is at least 24 hours old and not yet expired. A token that is not refreshed within 60 days expires and the account must be connected again.
+- The Meta configuration determines the Business Integration System User Access Token expiry. Expiring system-user tokens can be refreshed through Meta's `oauth/access_token` endpoint using `grant_type=fb_exchange_token`; the adapter refreshes tokens before the configured expiry.
 - Celery Beat runs `instagram.refresh_tokens` daily at 02:15 UTC. It refreshes every connected `graph_api` token whose `token_refreshed_at` is more than `SOCIALHUB_IG_TOKEN_REFRESH_AFTER_DAYS` (default 7) days old. Refreshing weekly keeps every token about 53 days from expiry.
 - A refresh that fails with `TokenInvalid` sets the connection `needs_attention`. Any other failure is retried the next day; when the token is within 7 days of expiry the status becomes `expiring` and the overview shows it.
 - Changing the Instagram password, removing the app from the account, or revoking permissions invalidates the token. The next call raises `TokenInvalid`.
@@ -219,7 +222,7 @@ Connection error codes returned to the panel (callback redirect `code`, or job `
 
 | Provider | Purpose | Notes |
 | --- | --- | --- |
-| `graph_api` | Default for real accounts | Plain HTTPS calls with `httpx` to the pinned Graph API version; no third-party Instagram SDK (`respx` mocks it in tests). Timeouts 15 s per call (60 s for container creation). Tokens are never written to logs; if a token has to travel in a query string, it is redacted. |
+| `graph_api` | Official Meta connection and research | Plain HTTPS calls with Python's standard library to the pinned Graph API version. Public hashtag search and business discovery are implemented; publishing and insights raise `NotSupported`. Tokens are never written to logs. |
 | `manual` | Fallback that always works | Connecting sets the connection `connected` at once with every capability false. "Publishing" marks the publication as waiting for the operator, who downloads the asset and caption, posts by hand and pastes the link. Metrics are typed in. Publishing and analytics methods raise `NotSupported`. |
 | `fake` | Local development and tests | Deterministic, scripted; described below. |
 
@@ -227,19 +230,17 @@ Connection error codes returned to the panel (callback redirect `code`, or job `
 
 The fake keeps a remote account (containers, posts, stories, call counts) so tests can count what was sent. Scripts are set in-process with `FakeProvider.script([...])` and, when `SOCIALHUB_TESTING_HOOKS=true`, read from Redis so the API and workers share them. Scenarios per account: `ok`, `token_invalid`, `permission_missing`, `rate_limited`, `quota_exceeded`, `media_rejected` (container `ERROR`), `container_slow` (stays `IN_PROGRESS` for `delay_seconds`), `container_expired`, `timeout_after_publish` (raises `AmbiguousResult` after the post exists; container reads `PUBLISHED`), `timeout_before_publish` (raises `AmbiguousResult`; container still `FINISHED`), `story_timeout_after_publish`, `fail_n_times(n)`, `appears_late` (listing hides the post for `delay_seconds`), and `values` for `media_insights` and `account_stats`. Its OAuth flow skips Instagram: the authorize URL points straight at the callback with code `fake-ok`, or `fake-denied`, `fake-mismatch`, `fake-personal` for the failure paths.
 
-### Later: Facebook Login variant
-
-Adding a second adapter, `graph_api_fb`, on `graph.facebook.com` with Facebook Login for Business brings hashtag search (`GET /ig_hashtag_search`, then `/{hashtag_id}/top_media` or `/recent_media`, at most 30 unique hashtags per account per rolling 7 days) and business discovery (public profile fields and recent media of other professional accounts), plus resumable video upload. It needs each account linked to a Facebook Page in a Meta Business portfolio. E02-S03 describes the research feature that would use it.
-
 ## 9. Settings
 
 | Setting | Purpose | Default |
 | --- | --- | --- |
 | `SOCIALHUB_META_APP_ID` | Meta app ID | none |
 | `SOCIALHUB_META_APP_SECRET` | Meta app secret; never logged | none |
+| `SOCIALHUB_META_CONFIG_ID` | Facebook Login for Business configuration ID | none |
 | `SOCIALHUB_PANEL_URL` | Panel origin the OAuth callback redirects the browser back to | `http://localhost:5173`; hosted `https://{SOCIALHUB_DOMAIN}` |
-| `SOCIALHUB_META_REDIRECT_URI` | OAuth redirect URI registered on the app | `http://localhost:8000/api/v1/instagram/oauth/callback/` |
+| `SOCIALHUB_META_REDIRECT_URI` | HTTPS OAuth callback URI registered on the configuration | none |
 | `SOCIALHUB_IG_API_VERSION` | Pinned Graph API version, set from the spike | none; required for `graph_api` |
+| `SOCIALHUB_IG_RESEARCH_ENABLED` | Server-side gate for Meta Graph API research | `false` |
 | `SOCIALHUB_IG_HTTP_PROXY` | Optional egress proxy for all Instagram traffic | none |
 | `SOCIALHUB_IG_TOKEN_REFRESH_AFTER_DAYS` | Refresh tokens older than this | 7 |
 | `SOCIALHUB_IG_MEDIA_URL_TTL_SECONDS` | Lifetime of signed media URLs handed to Meta | 7200 |
@@ -250,12 +251,12 @@ Adding a second adapter, `graph_api_fb`, on `graph.facebook.com` with Facebook L
 
 ## 10. Capability record
 
-`verify` fills `AccountConnection.capabilities` from the granted permissions and account type; `SOCIALHUB_IG_CAPABILITY_OVERRIDES` is applied last. Connecting requires only `instagram_business_basic`; if the owner declines the publish or insights permission, the account still connects with those capabilities false. The rest of the product reads it instead of assuming:
+`verify` fills `AccountConnection.capabilities` from the granted permissions and account type; `SOCIALHUB_IG_CAPABILITY_OVERRIDES` is applied last. For the research-only `graph_api` adapter, publishing and insights remain false. Meta research requires `instagram_basic` and `SOCIALHUB_IG_RESEARCH_ENABLED=true`; hashtag search also requires Instagram Public Content Access approval:
 
 | Capability | True when | If false |
 | --- | --- | --- |
-| `publish_feed`, `publish_reel`, `publish_story` | `instagram_business_content_publish` granted and the account is professional | The scheduler creates the publication with `delivery = manual` for that format. Re-checked at send time: a capability that turned false switches `delivery` to `manual` |
-| `insights` | `instagram_business_manage_insights` granted | Metric collection records each checkpoint as skipped (`insights_unavailable`) and the panel offers manual entry |
+| `research` | `instagram_basic` granted and the research gate enabled | Instagram sources show why collection is unavailable |
+| `publish_feed`, `publish_reel`, `publish_story`, `insights` | Not implemented by this adapter | Use the manual provider until publishing and analytics support is implemented |
 
 ## 11. Risks
 

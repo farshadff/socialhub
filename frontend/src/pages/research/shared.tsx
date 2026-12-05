@@ -40,6 +40,8 @@ export function useReloadOnChange(
 const KIND_ICON: Record<SignalKind, React.ReactNode> = {
   web_search: <SearchOutlined />,
   rss: <WifiOutlined />,
+  instagram_hashtag: <GlobalOutlined />,
+  instagram_account: <GlobalOutlined />,
   manual: <EditOutlined />,
 };
 

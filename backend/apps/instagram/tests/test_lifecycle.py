@@ -342,7 +342,8 @@ def test_capabilities(settings):
     all_scopes = ["instagram_business_basic", "instagram_business_content_publish",
                   "instagram_business_manage_insights"]
     assert services.compute_capabilities("fake", all_scopes, "MEDIA_CREATOR") == {
-        "publish_feed": True, "publish_reel": True, "publish_story": True, "insights": True}
+        "publish_feed": True, "publish_reel": True, "publish_story": True, "insights": True,
+        "research": False}
     assert services.compute_capabilities("fake", all_scopes, "PERSONAL")["publish_feed"] is False
     assert not any(services.compute_capabilities("manual", all_scopes, "BUSINESS").values())
     settings.SOCIALHUB_IG_CAPABILITY_OVERRIDES = {"fake": {"publish_story": False,
