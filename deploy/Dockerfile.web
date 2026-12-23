@@ -1,0 +1,14 @@
+# syntax=docker/dockerfile:1
+FROM node:24.20.0-bookworm-slim AS build
+WORKDIR /app
+ENV HUSKY=0
+COPY frontend/package.json frontend/package-lock.json ./
+RUN --mount=type=cache,target=/root/.npm npm ci --legacy-peer-deps --no-audit --no-fund --ignore-scripts \
+      --prefer-offline --fetch-retries=4 --fetch-retry-maxtimeout=20000 --fetch-timeout=90000
+COPY frontend/ ./
+ARG COMMIT_HASH
+RUN CI=true COMMIT_HASH="$COMMIT_HASH" npm run build && node scripts/precompress.cjs
+
+FROM caddy:2.11.2-alpine
+COPY deploy/Caddyfile /etc/caddy/Caddyfile
+COPY --from=build /app/dist /srv/panel

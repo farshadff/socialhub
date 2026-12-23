@@ -1,6 +1,7 @@
 import json
 import os
 from pathlib import Path
+from urllib.parse import urlsplit
 
 from celery.schedules import crontab
 from django.core.exceptions import ImproperlyConfigured
@@ -70,6 +71,28 @@ ASGI_APPLICATION = "config.asgi.application"
 # PostgreSQL everywhere the app runs. SOCIALHUB_DB_ENGINE=sqlite exists only so the test suite
 # can run on a machine without PostgreSQL (config/settings_test.py sets it).
 SOCIALHUB_TEST_DATABASE = os.environ.get("SOCIALHUB_DB_ENGINE", "postgresql") == "sqlite"
+
+PRODUCTION = not DEBUG and not SOCIALHUB_TEST_DATABASE
+if PRODUCTION:
+    if SECRET_KEY == "local-only-change-before-hosting":
+        raise ImproperlyConfigured("Generate a dedicated DJANGO_SECRET_KEY for production.")
+    if not ALLOWED_HOSTS or "*" in ALLOWED_HOSTS:
+        raise ImproperlyConfigured("Set DJANGO_ALLOWED_HOSTS to explicit hosts.")
+    if os.environ.get("POSTGRES_PASSWORD", "") in ("", "socialhub-local-only"):
+        raise ImproperlyConfigured("Set a dedicated POSTGRES_PASSWORD for production.")
+    endpoint = os.environ.get("SOCIALHUB_S3_ENDPOINT_URL", "").strip()
+    if endpoint and (urlsplit(endpoint).scheme != "https" or not urlsplit(endpoint).hostname):
+        raise ImproperlyConfigured("SOCIALHUB_S3_ENDPOINT_URL must be an HTTPS URL.")
+    if os.environ.get("SOCIALHUB_S3_PUBLIC_BASE_URL", "").strip():
+        raise ImproperlyConfigured("Production media must use signed URLs from the private bucket.")
+
+    # The API only accepts network traffic through the proxy, which sets this header.
+    SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
+    SECURE_SSL_REDIRECT = True
+    SECURE_HSTS_SECONDS = 31536000
+    # HSTS applies to this site. Preloading and subdomain policy require control of the entire domain.
+    SILENCED_SYSTEM_CHECKS = ["security.W005", "security.W021"]
+
 if SOCIALHUB_TEST_DATABASE:
     DATABASES = {
         "default": {
@@ -87,6 +110,7 @@ else:
         "PORT": os.environ.get("POSTGRES_PORT", "5432"),
         "CONN_MAX_AGE": 60,
         "CONN_HEALTH_CHECKS": True,
+        "OPTIONS": {"connect_timeout": 3},
     }}
 
 LANGUAGE_CODE = "fa-ir"
@@ -162,8 +186,9 @@ if SOCIALHUB_AI_IMAGE_PROVIDER not in ("openai", "disabled", "fake"):
     raise ImproperlyConfigured("SOCIALHUB_AI_IMAGE_PROVIDER must be openai, disabled or fake.")
 # Production startup rule (E11-S02 rule 9): no fake AI provider without DJANGO_DEBUG=true.
 # The SQLite test database (SOCIALHUB_DB_ENGINE=sqlite) is exempt so the suite runs anywhere.
-if not DEBUG and not SOCIALHUB_TEST_DATABASE and "fake" in (SOCIALHUB_AI_TEXT_PROVIDER,
-                                                            SOCIALHUB_AI_IMAGE_PROVIDER):
+if PRODUCTION and SOCIALHUB_TESTING_HOOKS:
+    raise ImproperlyConfigured("Disable SOCIALHUB_TESTING_HOOKS in production.")
+if PRODUCTION and "fake" in (SOCIALHUB_AI_TEXT_PROVIDER, SOCIALHUB_AI_IMAGE_PROVIDER):
     raise ImproperlyConfigured(
         "The fake AI provider is for local development only. Set a live text provider "
         "and an image provider of openai or disabled when DJANGO_DEBUG=false."

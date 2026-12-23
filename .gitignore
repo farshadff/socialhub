@@ -26,3 +26,6 @@ backend/staticfiles/
 .DS_Store
 .idea/
 .vscode/
+
+# Production deployment state and database dumps
+.deploy/

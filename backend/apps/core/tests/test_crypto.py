@@ -74,6 +74,7 @@ def test_reencrypt_secrets_rotates_every_token(settings):
 HOSTED_ENV = {
     "DJANGO_SECRET_KEY": "hosted-secret-key-for-a-test",
     "DJANGO_DEBUG": "false",
+    "POSTGRES_PASSWORD": "hosted-password-for-a-test",
     "SOCIALHUB_DB_ENGINE": "postgresql",
     "SOCIALHUB_AI_TEXT_PROVIDER": "anthropic",
     "SOCIALHUB_AI_IMAGE_PROVIDER": "openai",
@@ -100,6 +101,18 @@ def test_hosted_settings_load_with_a_key_and_without_the_old_publisher_settings(
     """AC21: no SOCIALHUB_PUBLISHER_PROVIDER / SOCIALHUB_PUBLISHING_ENABLED needed."""
     result = _load_settings({"SOCIALHUB_ENCRYPTION_KEY": f"{KEY_B},{KEY_A}"})
     assert result.returncode == 0, result.stderr
+
+
+@pytest.mark.parametrize("settings, names", [
+    ({"DJANGO_ALLOWED_HOSTS": "*"}, "DJANGO_ALLOWED_HOSTS"),
+    ({"POSTGRES_PASSWORD": "socialhub-local-only"}, "POSTGRES_PASSWORD"),
+    ({"SOCIALHUB_S3_ENDPOINT_URL": "http://media.example.com"}, "SOCIALHUB_S3_ENDPOINT_URL"),
+    ({"SOCIALHUB_TESTING_HOOKS": "true"}, "SOCIALHUB_TESTING_HOOKS"),
+])
+def test_hosted_settings_require_production_configuration(settings, names):
+    result = _load_settings({"SOCIALHUB_ENCRYPTION_KEY": KEY_A, **settings})
+    assert result.returncode != 0
+    assert names in result.stderr
 
 
 @pytest.mark.parametrize("value", [None, "not-a-fernet-key", f"{KEY_A},broken"])

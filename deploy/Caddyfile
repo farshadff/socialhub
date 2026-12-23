@@ -1,0 +1,56 @@
+{
+	email {$SOCIALHUB_TLS_EMAIL}
+}
+
+{$SOCIALHUB_DOMAIN} {
+	header {
+		X-Content-Type-Options nosniff
+		X-Frame-Options DENY
+		Referrer-Policy same-origin
+		Strict-Transport-Security "max-age=31536000"
+		X-SocialHub-Release {$SOCIALHUB_RELEASE}
+	}
+
+	@backend path /api /api/* /admin /admin/*
+	handle @backend {
+		@uploads path /api/v1/assets /api/v1/assets/*
+		request_body @uploads {
+			max_size 545259520
+		}
+		header Cache-Control no-store
+		reverse_proxy backend:8000 {
+			transport http {
+				dial_timeout 5s
+				response_header_timeout 190s
+			}
+		}
+	}
+
+	handle_path /static/* {
+		root * /srv/django-static
+		encode zstd gzip
+		header Cache-Control "public, max-age=3600"
+		file_server
+	}
+
+	handle {
+		route {
+			root * /srv/panel
+			@compressedSidecars path *.br *.gz
+			respond @compressedSidecars 404
+
+			@fingerprinted {
+				path_regexp fingerprint \.[0-9a-f]{8,}\.(async\.)?(js|css)$
+				file {path}
+			}
+			header Cache-Control no-cache
+			header @fingerprinted Cache-Control "public, max-age=31536000, immutable"
+
+			@spa path_regexp spa ^/([^./]+/)*[^./]*$
+			rewrite @spa /index.html
+			file_server {
+				precompressed br gzip
+			}
+		}
+	}
+}

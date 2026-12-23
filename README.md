@@ -4,6 +4,10 @@ This is the container-first foundation for the internal Instagram MVP. It curren
 
 The standard configuration uses OpenRouter for text and web research, manual Instagram posting, and template-based media production. Image generation is optional and disabled by default. See the [Phase 1 roadmap](docs/ROADMAP.md#current-mvp-status) for the workflow's implementation status.
 
+## Production deployment
+
+Run [deploy.sh](deploy.sh) from this checkout on the new server. See the [deployment guide](deploy/README.md) for first-time setup, backup, and migration.
+
 ## Requirements
 
 - Docker Engine with Docker Compose v2

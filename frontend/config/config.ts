@@ -87,17 +87,6 @@ export default defineConfig({
    * @description 一个不错的热更新组件，更新时可以保留 state
    */
   fastRefresh: true,
-  /**
-   * @name 路由预加载
-   * @description 预加载路由资源，提升页面切换速度
-   * @doc https://umijs.org/docs/api/config#routePrefetch
-   */
-  routePrefetch: {},
-  /**
-   * @name manifest 配置
-   * @description 生成资源清单，配合 routePrefetch 使用
-   */
-  manifest: {},
   //============== 以下都是max的插件配置 ===============
   /**
    * @name 数据流插件
@@ -178,15 +167,6 @@ export default defineConfig({
   analytics: {
     // Analytics are disabled for this local preview.
   },
-  /**
-   * @name <head> 中额外的 script
-   * @description 配置 <head> 中额外的 script
-   */
-  headScripts: [
-    // 解决首次加载时白屏的问题
-    { src: join(PUBLIC_PATH, 'scripts/loading.js'), async: true },
-  ],
-
   //================ pro 插件配置 =================
   plugins: ['@umijs/request-record'],
 
@@ -209,7 +189,6 @@ export default defineConfig({
     },
   },
   requestRecord: {},
-  exportStatic: {},
   define: {
     'process.env.CI': process.env.CI,
     'process.env.COMMIT_HASH': commitHash,

@@ -3,7 +3,8 @@ import { SettingDrawer } from '@ant-design/pro-components';
 import { QueryClientProvider } from '@tanstack/react-query';
 import type { RequestConfig, RunTimeLayoutConfig } from '@umijs/max';
 import { history, Link, useModel } from '@umijs/max';
-import React, { useEffect } from 'react';
+import type React from 'react';
+import { useEffect } from 'react';
 import ReviewMenuBadge from '@/components/ReviewMenuBadge';
 import {
   AccountSwitcher,
@@ -99,7 +100,7 @@ export const layout: RunTimeLayoutConfig = ({
     if (item.path) {
       const menuContent = item.path === '/review' ? <ReviewMenuBadge>{dom}</ReviewMenuBadge> : dom;
       return (
-        <Link to={item.path} prefetch>
+        <Link to={item.path}>
           {menuContent}
         </Link>
       );

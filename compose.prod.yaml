@@ -1,0 +1,157 @@
+name: socialhub-prod
+
+x-runtime: &runtime
+  restart: unless-stopped
+  logging:
+    driver: json-file
+    options:
+      max-size: "20m"
+      max-file: "3"
+
+x-app: &app
+  <<: *runtime
+  image: "socialhub-backend:${SOCIALHUB_RELEASE:?Run ./deploy.sh}"
+  env_file: .env.prod
+  environment:
+    DJANGO_DEBUG: "false"
+    DJANGO_ALLOWED_HOSTS: "${SOCIALHUB_DOMAIN:?Set SOCIALHUB_DOMAIN in .env.prod},localhost"
+    DJANGO_CSRF_TRUSTED_ORIGINS: "https://${SOCIALHUB_DOMAIN}"
+    SOCIALHUB_ENVIRONMENT: production
+    SOCIALHUB_APP_VERSION: "${SOCIALHUB_RELEASE}"
+    SOCIALHUB_DB_ENGINE: postgresql
+    SOCIALHUB_CACHE: redis
+    POSTGRES_HOST: postgres
+    POSTGRES_PORT: "5432"
+    REDIS_URL: redis://redis:6379/0
+    CELERY_BROKER_URL: redis://redis:6379/1
+    CELERY_TASK_ALWAYS_EAGER: "false"
+  init: true
+  depends_on:
+    postgres:
+      condition: service_healthy
+    redis:
+      condition: service_healthy
+
+services:
+  postgres:
+    <<: *runtime
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_DB: "${POSTGRES_DB:-socialhub}"
+      POSTGRES_USER: "${POSTGRES_USER:-socialhub}"
+      POSTGRES_PASSWORD: "${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env.prod}"
+    volumes:
+      - postgres:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U \"$${POSTGRES_USER}\" -d \"$${POSTGRES_DB}\""]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+
+  redis:
+    <<: *runtime
+    image: redis:7-alpine
+    command: ["redis-server", "--appendonly", "yes", "--appendfsync", "everysec", "--maxmemory", "384mb", "--maxmemory-policy", "noeviction"]
+    volumes:
+      - redis:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+
+  backend:
+    <<: *app
+    build: ./backend
+    command:
+      - gunicorn
+      - config.wsgi:application
+      - --bind=0.0.0.0:8000
+      - --worker-class=gthread
+      - "--workers=${SOCIALHUB_WEB_WORKERS:-2}"
+      - "--threads=${SOCIALHUB_WEB_THREADS:-2}"
+      - --timeout=180
+      - --graceful-timeout=40
+      - --access-logfile=-
+      - "--access-logformat=%(m)s %(U)s %(s)s %(D)sus %({x-request-id}o)s"
+    stop_grace_period: 45s
+    volumes:
+      - django_static:/app/staticfiles
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - "from urllib.request import Request, urlopen; urlopen(Request('http://localhost:8000/api/v1/health/ready/', headers={'X-Forwarded-Proto': 'https'}), timeout=5).close()"
+      interval: 10s
+      timeout: 6s
+      retries: 10
+      start_period: 10s
+
+  worker:
+    <<: *app
+    command: ["celery", "-A", "config", "worker", "--loglevel=INFO", "--hostname=worker@%h", "--queues=default,publish", "--concurrency=${SOCIALHUB_WORKER_CONCURRENCY:-2}"]
+    stop_grace_period: 90s
+    healthcheck:
+      test: ["CMD-SHELL", "celery -A config inspect --timeout 5 --destination worker@$$HOSTNAME ping"]
+      interval: 45s
+      timeout: 12s
+      retries: 3
+      start_period: 15s
+
+  render-worker:
+    <<: *app
+    image: "socialhub-render:${SOCIALHUB_RELEASE}"
+    build:
+      context: ./backend
+      target: render
+    command: ["celery", "-A", "config", "worker", "--loglevel=INFO", "--hostname=render@%h", "--queues=render", "--concurrency=1"]
+    shm_size: 1gb
+    mem_limit: "${SOCIALHUB_RENDER_MEMORY:-3g}"
+    cpus: "${SOCIALHUB_RENDER_CPUS:-1.5}"
+    stop_grace_period: 90s
+    healthcheck:
+      test: ["CMD-SHELL", "celery -A config inspect --timeout 5 --destination render@$$HOSTNAME ping"]
+      interval: 45s
+      timeout: 12s
+      retries: 3
+      start_period: 15s
+
+  scheduler:
+    <<: *app
+    command: ["celery", "-A", "config", "beat", "--loglevel=INFO", "--schedule=/app/beat/celerybeat-schedule"]
+    volumes:
+      - beat:/app/beat
+
+  web:
+    <<: *runtime
+    image: "socialhub-web:${SOCIALHUB_RELEASE}"
+    build:
+      context: .
+      dockerfile: deploy/Dockerfile.web
+      args:
+        COMMIT_HASH: "${SOCIALHUB_COMMIT:-}"
+    environment:
+      SOCIALHUB_DOMAIN: "${SOCIALHUB_DOMAIN}"
+      SOCIALHUB_TLS_EMAIL: "${SOCIALHUB_TLS_EMAIL:?Set SOCIALHUB_TLS_EMAIL in .env.prod}"
+      SOCIALHUB_RELEASE: "${SOCIALHUB_RELEASE}"
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    volumes:
+      - caddy_data:/data
+      - caddy_config:/config
+      - django_static:/srv/django-static:ro
+    depends_on:
+      backend:
+        condition: service_healthy
+
+volumes:
+  postgres:
+  redis:
+  beat:
+  caddy_data:
+  caddy_config:
+  django_static:
+    name: "${COMPOSE_PROJECT_NAME:-socialhub-prod}_static_${SOCIALHUB_RELEASE}"

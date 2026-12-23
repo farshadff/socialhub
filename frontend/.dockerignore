@@ -1,4 +1,9 @@
 node_modules
+src/.umi
+src/.umi-production
 dist
 coverage
 .vite
+
+.env
+.env.*

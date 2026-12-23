@@ -27,11 +27,12 @@ def health_live(_request):
 def health_ready(_request):
     dependencies = {"database": "ok", "redis": "ok"}
     try:
-        connection.ensure_connection()
+        with connection.cursor() as cursor:
+            cursor.execute("SELECT 1")
     except Exception:
         dependencies["database"] = "unavailable"
 
-    redis_client = Redis.from_url(settings.REDIS_URL, socket_connect_timeout=1)
+    redis_client = Redis.from_url(settings.REDIS_URL, socket_connect_timeout=1, socket_timeout=1)
     try:
         redis_client.ping()
     except Exception:

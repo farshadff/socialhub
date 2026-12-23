@@ -14,3 +14,10 @@ MVP-*.csv
 MVP-*.md
 Social Hub.md
 README.md
+
+.claude
+.deploy
+**/.env
+**/.env.*
+**/.umi
+**/.umi-production

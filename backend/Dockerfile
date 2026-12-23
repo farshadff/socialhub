@@ -1,4 +1,4 @@
-FROM python:3.14-slim
+FROM python:3.14-slim AS base
 
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
@@ -17,9 +17,19 @@ RUN python -m pip install --require-hashes -r /tmp/requirements.lock \
     && rm /tmp/requirements.lock \
     && groupadd --system --gid 10001 socialhub \
     && useradd --system --uid 10001 --gid socialhub --create-home socialhub \
-    && mkdir -p /app/media /app/staticfiles \
+    && mkdir -p /app/media /app/staticfiles /app/beat \
     && chown -R socialhub:socialhub /app
 
+FROM base AS render
+RUN apt-get update \
+    && apt-get install --no-install-recommends -y chromium fonts-noto-core \
+    && rm -rf /var/lib/apt/lists/*
+COPY --chown=socialhub:socialhub . /app
+USER socialhub
+ENV CHROME_BIN=/usr/bin/chromium
+CMD ["celery", "-A", "config", "worker", "--loglevel=INFO", "--queues=render", "--concurrency=1"]
+
+FROM base AS app
 COPY --chown=socialhub:socialhub . /app
 
 USER socialhub

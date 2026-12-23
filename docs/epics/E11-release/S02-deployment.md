@@ -1,5 +1,7 @@
 # E11-S02 — Production deployment and operations basics
 
+The current deployment entry point and Caddy-based implementation are documented in the [deployment guide](../../../deploy/README.md). The original release requirements are recorded below.
+
 | | |
 | --- | --- |
 | Epic | E11 Release |
