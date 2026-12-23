@@ -17,9 +17,14 @@ os.environ["SOCIALHUB_CACHE"] = "locmem"
 os.environ.setdefault("SOCIALHUB_MEDIA_BACKEND", "local")
 # A real Fernet key per run (E00-S04 rule 17); the local fallback key is not used in tests.
 os.environ.setdefault("SOCIALHUB_ENCRYPTION_KEY", Fernet.generate_key().decode())
+os.environ.setdefault("SOCIALHUB_AI_TEXT_PROVIDER", "fake")
+os.environ.setdefault("SOCIALHUB_AI_IMAGE_PROVIDER", "fake")
+os.environ.setdefault("SOCIALHUB_IG_DEFAULT_PROVIDER", "fake")
+os.environ.setdefault("SOCIALHUB_IG_ALLOWED_PROVIDERS", "fake,manual,graph_api")
 
 from .settings import *  # noqa: E402,F403
 
+SOCIALHUB_META_REDIRECT_URI = "http://localhost:8000/api/v1/instagram/oauth/callback/"
 DATABASES = {"default": {"ENGINE": "django.db.backends.sqlite3", "NAME": ":memory:"}}
 CACHES = {"default": {"BACKEND": "django.core.cache.backends.locmem.LocMemCache"}}
 PASSWORD_HASHERS = ["django.contrib.auth.hashers.MD5PasswordHasher"]

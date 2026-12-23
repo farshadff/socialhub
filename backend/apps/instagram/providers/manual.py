@@ -20,3 +20,4 @@ class ManualProvider:
     publishing_quota = create_container = container_status = publish_container = _unsupported
     get_media = list_recent_media = list_active_stories = _unsupported
     media_insights = account_stats = _unsupported
+    hashtag_search = hashtag_media = business_discovery = _unsupported

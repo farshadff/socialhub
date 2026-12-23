@@ -456,7 +456,7 @@ paths:
       parameters:
         - { name: account, in: query, schema: { type: integer } }
         - { name: task, in: query, schema: { type: string } }
-        - { name: provider, in: query, schema: { type: string, enum: [anthropic, openai, fake] } }
+        - { name: provider, in: query, schema: { type: string, enum: [anthropic, openai, openrouter, disabled, fake] } }
         - { name: status, in: query, schema: { type: string, enum: [ok, error, refused] } }
         - { name: job, in: query, schema: { type: string, format: uuid } }
         - { name: created_after, in: query, schema: { type: string, format: date-time } }
@@ -1419,13 +1419,313 @@ paths:
         "200": { description: Production resource, content: { application/json: { schema: { $ref: "#/components/schemas/ProductionResource" } } } }
         default: { $ref: "#/components/responses/ApiError" }
   # --- end E03-S04 / E04 / E05 / E06 paths ---
+  /api/v1/feeds/sources/:
+    get:
+      operationId: listFeedSources
+      summary: Feed sources (E03-S01). Not paginated (at most 20); returned in the list envelope.
+      parameters:
+        - $ref: "#/components/parameters/AccountRequired"
+        - { name: kind, in: query, schema: { type: string }, description: "Comma-separated: rss, json_api, manual." }
+        - { name: active, in: query, schema: { type: string, enum: ["true", "false"] } }
+        - { name: ordering, in: query, schema: { type: string, enum: [name, -last_synced_at] } }
+      responses:
+        "200":
+          description: All sources of the account.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/Page"
+                  - properties:
+                      results: { type: array, items: { $ref: "#/components/schemas/FeedSource" } }
+        default:
+          $ref: "#/components/responses/ApiError"
+    post:
+      operationId: createFeedSource
+      description: >-
+        Missing config keys take their defaults. Field codes: url required, invalid;
+        config.fields.external_id / config.fields.title required; config.auth_header_env invalid;
+        name unique; account limit_reached (20 sources, or a second manual source).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/FeedSourceInput" }
+      responses:
+        "201":
+          description: Created.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/FeedSource" }
+        default:
+          $ref: "#/components/responses/ApiError"
+  /api/v1/feeds/sources/{id}/:
+    patch:
+      operationId: updateFeedSource
+      description: >-
+        Accepts name, url, config (replaced as a whole) and active. kind and account are
+        ignored when unchanged, else 400 with code immutable.
+      parameters: [{ $ref: "#/components/parameters/Id" }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/FeedSourceInput" }
+      responses:
+        "200":
+          description: Updated.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/FeedSource" }
+        default:
+          $ref: "#/components/responses/ApiError"
+    delete:
+      operationId: deleteFeedSource
+      description: >-
+        Deletes the source and its items. 409 state_conflict with details.candidates when a
+        candidate references one of its items, and with details.reason manual_source for the
+        manual source.
+      parameters: [{ $ref: "#/components/parameters/Id" }]
+      responses:
+        "204": { description: Deleted. }
+        default:
+          $ref: "#/components/responses/ApiError"
+  /api/v1/feeds/sources/{id}/sync/:
+    post:
+      operationId: syncFeedSource
+      description: >-
+        Starts a feeds.sync job (target_type feed_source). 400 kind not_syncable for the manual
+        source; 409 job_in_progress while a sync is queued or running. Job result:
+        created, updated, unchanged, skipped, eligible, status. A failed job has error_code
+        feed_sync_failed and error_detail set to the last_status code (for example http_401).
+      parameters: [{ $ref: "#/components/parameters/Id" }]
+      responses:
+        "202":
+          description: Job accepted.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/JobAccepted" }
+        default:
+          $ref: "#/components/responses/ApiError"
+  /api/v1/feeds/items/:
+    get:
+      operationId: listFeedItems
+      summary: Feed items (E03-S01).
+      parameters:
+        - $ref: "#/components/parameters/AccountRequired"
+        - { name: source, in: query, schema: { type: integer } }
+        - { name: status, in: query, schema: { type: string }, description: "Comma-separated: new, eligible, ignored, used." }
+        - { name: search, in: query, schema: { type: string }, description: Title contains, case-insensitive. }
+        - { name: published_after, in: query, schema: { type: string, format: date } }
+        - { name: ordering, in: query, schema: { type: string, enum: [-published_at, published_at, -created_at] }, description: "Default -published_at, nulls last." }
+        - $ref: "#/components/parameters/Page"
+        - $ref: "#/components/parameters/PageSize"
+      responses:
+        "200":
+          description: Page of feed items.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/Page"
+                  - properties:
+                      results: { type: array, items: { $ref: "#/components/schemas/FeedItem" } }
+        default:
+          $ref: "#/components/responses/ApiError"
+    post:
+      operationId: createManualFeedItem
+      description: Creates an eligible item on the account's manual source, creating that source on first use.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ManualFeedItemInput" }
+      responses:
+        "201":
+          description: Created.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/FeedItem" }
+        default:
+          $ref: "#/components/responses/ApiError"
+  /api/v1/feeds/items/{id}/:
+    patch:
+      operationId: updateFeedItem
+      description: >-
+        status for every item; title, summary, url, image_url, published_at for manual items
+        only (else 400 read_only). Status changes outside the transition table return 409
+        invalid_transition with details.allowed_statuses; used → eligible while an active
+        content item references the item adds details.content_item.
+      parameters: [{ $ref: "#/components/parameters/Id" }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                status: { type: string, enum: [new, eligible, ignored, used] }
+                title: { type: string, minLength: 3, maxLength: 300 }
+                summary: { type: string, maxLength: 2000 }
+                url: { type: string }
+                image_url: { type: string }
+                published_at: { type: [string, "null"], format: date-time }
+      responses:
+        "200":
+          description: Updated.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/FeedItem" }
+        default:
+          $ref: "#/components/responses/ApiError"
+  /api/v1/selection/rank/:
+    post:
+      operationId: rankCandidates
+      description: >-
+        Starts a selection.rank job (target_type plan). 400 on plan when missing or unknown;
+        409 invalid_transition for a closed plan; 409 job_in_progress while a ranking runs;
+        503 provider_not_configured before any job is created. Job result: candidates,
+        created, rescored, removed, not_scored, duplicates, proposed, auto_confirmed, and
+        warnings (auto_confirm_failed:<code>) when autopilot could not confirm.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [plan]
+              properties:
+                plan: { type: integer }
+      responses:
+        "202":
+          description: Job accepted.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/JobAccepted" }
+        default:
+          $ref: "#/components/responses/ApiError"
+  /api/v1/candidates/:
+    get:
+      operationId: listCandidates
+      summary: Ranked candidates of one plan (E03-S02).
+      parameters:
+        - $ref: "#/components/parameters/AccountRequired"
+        - { name: plan, in: query, required: true, schema: { type: integer } }
+        - { name: status, in: query, schema: { type: string }, description: "Comma-separated: candidate, proposed, selected, rejected." }
+        - { name: kind, in: query, schema: { type: string }, description: "Comma-separated: trend, feed_item, repurpose." }
+        - { name: duplicate, in: query, schema: { type: string, enum: ["true", "false"] } }
+        - { name: ordering, in: query, schema: { type: string, enum: [rank, -total_score, -ranked_at] }, description: "Default rank, nulls last." }
+        - $ref: "#/components/parameters/Page"
+        - $ref: "#/components/parameters/PageSize"
+      responses:
+        "200":
+          description: Page of candidates.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/Page"
+                  - properties:
+                      results: { type: array, items: { $ref: "#/components/schemas/Candidate" } }
+        default:
+          $ref: "#/components/responses/ApiError"
+  /api/v1/candidates/{id}/:
+    patch:
+      operationId: updateCandidate
+      description: >-
+        Changes status only (candidate|proposed → rejected, rejected → candidate); any other
+        field is 400 read_only. Other moves, and any move of a selected candidate, return 409
+        invalid_transition. Ranks are renumbered and the proposal rebuilt.
+      parameters: [{ $ref: "#/components/parameters/Id" }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [status]
+              properties:
+                status: { type: string, enum: [candidate, rejected] }
+      responses:
+        "200":
+          description: Updated.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Candidate" }
+        default:
+          $ref: "#/components/responses/ApiError"
+  /api/v1/selection/proposal/:
+    get:
+      operationId: getProposal
+      summary: The stored proposal of a plan (E03-S03). Read-only.
+      parameters:
+        - $ref: "#/components/parameters/AccountRequired"
+        - { name: plan, in: query, required: true, schema: { type: integer } }
+      responses:
+        "200":
+          description: Proposal.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Proposal" }
+        default:
+          $ref: "#/components/responses/ApiError"
+  /api/v1/selection/confirm/:
+    post:
+      operationId: confirmSelection
+      description: >-
+        Creates one content item per assignment, all or nothing. Field codes on
+        assignments.{i}.candidate / .slot: duplicate, does_not_exist, not_selectable,
+        slot_not_open, slot_in_past; on assignments: min_length, max_length. 409
+        invalid_transition for a draft or closed plan; 409 state_conflict with
+        details.conflicts when another confirmation won the race, or details.reason
+        idempotency_key_reused for the same key with a different body. A replayed response
+        carries the header Idempotency-Replayed: true.
+      parameters:
+        - { name: Idempotency-Key, in: header, schema: { type: string, minLength: 8, maxLength: 64 } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [plan, assignments]
+              properties:
+                plan: { type: integer }
+                assignments:
+                  type: array
+                  minItems: 1
+                  maxItems: 50
+                  items:
+                    type: object
+                    required: [candidate, slot]
+                    properties:
+                      candidate: { type: integer }
+                      slot: { type: integer }
+      responses:
+        "201":
+          description: Items created.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  plan: { type: integer }
+                  created: { type: array, items: { $ref: "#/components/schemas/CreatedContentItem" } }
+                  open_slots_remaining: { type: integer }
+        default:
+          $ref: "#/components/responses/ApiError"
+
 components:
   # --- E02 --- shared research parameters -------------------------------------------------------
   parameters:
     E02Account: { name: account, in: query, required: true, schema: { type: integer } }
     E02Page: { name: page, in: query, schema: { type: integer, minimum: 1 } }
     E02PageSize: { name: page_size, in: query, schema: { type: integer, minimum: 1, maximum: 100, default: 50 } }
-  # --- end E02 parameters ---
+    AccountRequired: { name: account, in: query, required: true, schema: { type: integer } }
+    Id: { name: id, in: path, required: true, schema: { type: integer } }
+    Page: { name: page, in: query, schema: { type: integer, minimum: 1 } }
+    PageSize: { name: page_size, in: query, schema: { type: integer, minimum: 1, maximum: 100 } }
+  # --- end shared parameters ---
   schemas:
     ApiError:
       type: object
@@ -1685,7 +1985,7 @@ components:
       type: object
       required: [provider, configured, missing, model]
       properties:
-        provider: { type: string, enum: [anthropic, openai, fake] }
+        provider: { type: string, enum: [anthropic, openai, openrouter, disabled, fake] }
         configured: { type: boolean }
         missing: { type: array, items: { type: string }, description: Setting names that are not set }
         model: { type: string, description: "Configured model ID; `fake` for the fake provider; empty when unset" }
@@ -1740,7 +2040,7 @@ components:
       required: [ok, provider, model, latency_ms, ai_run_id, error_code, error_detail]
       properties:
         ok: { type: boolean }
-        provider: { type: string, enum: [anthropic, openai, fake] }
+        provider: { type: string, enum: [anthropic, openai, openrouter, disabled, fake] }
         model: { type: string }
         latency_ms: { type: integer }
         ai_run_id: { type: [integer, "null"] }
@@ -1754,7 +2054,7 @@ components:
         created_at: { type: string, format: date-time }
         job: { type: [string, "null"], format: uuid }
         account: { type: [integer, "null"], description: Null for system calls }
-        provider: { type: string, enum: [anthropic, openai, fake] }
+        provider: { type: string, enum: [anthropic, openai, openrouter, disabled, fake] }
         model: { type: string, description: The model that answered, after any server-side fallback }
         task: { type: string, examples: [brief.generate] }
         prompt_version: { type: string }
@@ -2359,6 +2659,211 @@ components:
         actions: { type: object }
         versions: { type: array, items: { type: object } }
     # --- end E03-S04 / E04 / E05 / E06 schemas ---
+
+    Candidate:
+      type: object
+      properties:
+        id: { type: integer }
+        account: { type: integer }
+        plan: { type: integer }
+        kind: { type: string, enum: [trend, feed_item, repurpose] }
+        topic: { type: [object, "null"], description: "{id, title, status}" }
+        feed_item: { type: [object, "null"], description: "{id, title, status}" }
+        repurpose_task: { type: [object, "null"], description: "{id, status, source_publication: {id, permalink}}" }
+        title: { type: string }
+        summary: { type: string }
+        suggested_formats: { type: array, items: { type: string, enum: [reel, story, feed_post] } }
+        suggested_role: { type: [string, "null"], enum: [attract, educate, build_trust, convert, engage, null] }
+        sources:
+          type: array
+          items:
+            type: object
+            properties:
+              title: { type: string }
+              url: { type: string }
+        evidence_score: { type: [integer, "null"] }
+        goal_fit_score: { type: [integer, "null"] }
+        freshness_score: { type: [integer, "null"] }
+        total_score: { type: [string, "null"], description: 'Decimal with two places, for example "77.80".' }
+        rationale: { type: string }
+        duplicate_of: { type: [object, "null"], description: "{id, title, status} of the content item it repeats." }
+        rank: { type: [integer, "null"] }
+        status: { type: string, enum: [candidate, proposed, selected, rejected] }
+        proposed_slot: { $ref: "#/components/schemas/SlotRef" }
+        ranked_at: { type: [string, "null"], format: date-time }
+        created_at: { type: string, format: date-time }
+        updated_at: { type: string, format: date-time }
+
+    CreatedContentItem:
+      type: object
+      properties:
+        id: { type: integer }
+        title: { type: string }
+        format: { type: string }
+        media_kind: { type: string, enum: [image, video] }
+        production_mode: { type: string, enum: [design, motion, video] }
+        role: { type: [string, "null"] }
+        status: { type: string, const: selected }
+        slot: { type: [object, "null"], description: "{id, scheduled_at}" }
+        candidate: { type: integer }
+
+    FeedItem:
+      type: object
+      properties:
+        id: { type: integer }
+        account: { type: integer }
+        source:
+          type: object
+          properties:
+            id: { type: integer }
+            name: { type: string }
+            kind: { type: string }
+        external_id: { type: string }
+        title: { type: string }
+        summary: { type: string }
+        url: { type: string }
+        image_url: { type: string }
+        published_at: { type: [string, "null"], format: date-time }
+        status: { type: string, enum: [new, eligible, ignored, used] }
+        content_item:
+          type: [object, "null"]
+          description: The latest content item made from this feed item.
+          properties:
+            id: { type: integer }
+            status: { type: string }
+        created_at: { type: string, format: date-time }
+        updated_at: { type: string, format: date-time }
+
+    FeedSource:
+      type: object
+      properties:
+        id: { type: integer }
+        account: { type: integer }
+        kind: { type: string, enum: [rss, json_api, manual] }
+        name: { type: string }
+        url: { type: string }
+        config: { $ref: "#/components/schemas/FeedSourceConfig" }
+        active: { type: boolean }
+        last_synced_at: { type: [string, "null"], format: date-time }
+        last_status: { type: [string, "null"], description: "ok, empty or error:<code>." }
+        item_counts:
+          type: object
+          properties:
+            new: { type: integer }
+            eligible: { type: integer }
+            ignored: { type: integer }
+            used: { type: integer }
+        created_at: { type: string, format: date-time }
+        updated_at: { type: string, format: date-time }
+
+    FeedSourceConfig:
+      type: object
+      properties:
+        auto_eligible: { type: boolean, default: true }
+        max_age_days: { type: integer, minimum: 1, maximum: 365, default: 14 }
+        items_path: { type: string, description: json_api only. Dot path to the item array. }
+        fields:
+          type: object
+          description: json_api only. Dot paths inside one item.
+          required: [external_id, title]
+          properties:
+            external_id: { type: string }
+            title: { type: string }
+            summary: { type: string }
+            url: { type: string }
+            image_url: { type: string }
+            published_at: { type: string }
+        auth_header_env: { type: string, pattern: "^SOCIALHUB_FEED_", description: "JSON feeds only. A matching _URL variable must contain the exact HTTPS feed URL." }
+        auth_header_present: { type: boolean, readOnly: true, description: json_api only. Whether the variable is set on the server. }
+
+    FeedSourceInput:
+      type: object
+      properties:
+        account: { type: integer }
+        kind: { type: string, enum: [rss, json_api, manual] }
+        name: { type: string, minLength: 1, maxLength: 80 }
+        url: { type: string, maxLength: 500 }
+        config: { $ref: "#/components/schemas/FeedSourceConfig" }
+        active: { type: boolean }
+
+    ManualFeedItemInput:
+      type: object
+      required: [account, title]
+      properties:
+        account: { type: integer }
+        title: { type: string, minLength: 3, maxLength: 300 }
+        summary: { type: string, maxLength: 2000 }
+        url: { type: string }
+        image_url: { type: string }
+        published_at: { type: [string, "null"], format: date-time }
+
+    Page:
+      type: object
+      required: [count, next, previous, results]
+      properties:
+        count: { type: integer }
+        next: { type: [string, "null"] }
+        previous: { type: [string, "null"] }
+        results: { type: array }
+
+    Proposal:
+      type: object
+      properties:
+        plan:
+          type: object
+          properties:
+            id: { type: integer }
+            status: { type: string }
+            week_start: { type: string, format: date }
+            week_end: { type: string, format: date }
+        ranked_at: { type: [string, "null"], format: date-time }
+        autopilot: { type: boolean }
+        assignments:
+          type: array
+          items:
+            type: object
+            properties:
+              slot: { $ref: "#/components/schemas/SlotRef" }
+              candidate: { $ref: "#/components/schemas/ProposalCandidate" }
+              fit:
+                type: object
+                properties:
+                  format_points: { type: integer }
+                  role_points: { type: integer }
+                  format_match: { type: boolean }
+                  role_match: { type: boolean }
+        unfilled_slots: { type: array, items: { $ref: "#/components/schemas/SlotRef" } }
+        unassigned_candidates: { type: array, maxItems: 50, items: { $ref: "#/components/schemas/ProposalCandidate" } }
+        reserved_slots:
+          type: array
+          items:
+            allOf:
+              - $ref: "#/components/schemas/SlotRef"
+              - properties:
+                  content_item: { type: object, description: "{id, title, status}" }
+        warnings: { type: array, items: { type: string, enum: [slots_changed, never_ranked, no_open_slots] } }
+
+    ProposalCandidate:
+      type: object
+      properties:
+        id: { type: integer }
+        kind: { type: string }
+        title: { type: string }
+        rank: { type: [integer, "null"] }
+        total_score: { type: [string, "null"] }
+        suggested_formats: { type: array, items: { type: string } }
+        suggested_role: { type: [string, "null"] }
+        duplicate_of: { type: [object, "null"] }
+
+    SlotRef:
+      type: [object, "null"]
+      properties:
+        id: { type: integer }
+        scheduled_at: { type: string, format: date-time }
+        format: { type: string, enum: [reel, story, feed_post] }
+        role: { type: [string, "null"] }
+        status: { type: string }
+
   responses:
     ApiError:
       description: Safe structured API error.

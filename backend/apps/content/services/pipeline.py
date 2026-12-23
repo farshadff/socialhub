@@ -250,10 +250,9 @@ def cancel(item: ContentItem, *, reason: str, release_candidate: bool = False,
         locked.hold_reason = ""
         locked.save()
         if release_candidate:
-            candidate = locked.candidate
-            candidate.status = "candidate"
-            candidate.rank = None
-            candidate.save(update_fields=["status", "rank", "updated_at"])
+            from apps.selection.services.release import release_candidate as release_selection
+
+            release_selection(locked.candidate_id)
         for hook in list(_cancel_hooks):
             hook(locked, actor)
         log_event(locked, ContentEvent.Type.STATUS_CHANGED, actor=actor, message=reason,

@@ -54,7 +54,7 @@ class SourceAPITests(APITestCase):
         self.assertEqual(fields(dup), {("value", "unique")})
 
     def test_rejected_kinds_and_values(self):
-        for kind in ("manual", "instagram_hashtag", "instagram_account"):
+        for kind in ("manual", "unsupported"):
             r = self.client.post(self.url, {"account": self.account.pk, "kind": kind,
                                             "value": "x"}, format="json")
             self.assertIn(("kind", "invalid_choice"), fields(r))

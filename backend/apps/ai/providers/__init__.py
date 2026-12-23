@@ -2,11 +2,15 @@
 
 from __future__ import annotations
 
-TEXT_PROVIDERS = ("anthropic", "fake")
+TEXT_PROVIDERS = ("anthropic", "openrouter", "fake")
 IMAGE_PROVIDERS = ("openai", "fake")
 
 
 def text_provider(name: str):
+    if name == "openrouter":
+        from .openrouter_provider import OpenRouterTextProvider
+
+        return OpenRouterTextProvider()
     if name == "anthropic":
         from .anthropic_provider import AnthropicTextProvider
 

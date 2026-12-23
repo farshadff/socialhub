@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0">
+  <channel>
+    <title>Feed without guids</title>
+    <item>
+      <title>Linked item</title>
+      <link>https://example.com/a</link>
+    </item>
+    <item>
+      <title>Bare item</title>
+      <pubDate>Fri, 20 Nov 2026 08:00:00 GMT</pubDate>
+    </item>
+  </channel>
+</rss>

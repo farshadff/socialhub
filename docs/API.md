@@ -221,6 +221,8 @@ Create endpoints that would be harmful to repeat (`/selection/confirm/`, `/revie
 | `POST /content-items/{id}/cancel/` | Cancel an item | E03-S04 |
 | `GET /content-items/{id}/events/` | Item history | E03-S04 |
 
+For an authenticated JSON feed, configure `config.auth_header_env` with a dedicated `SOCIALHUB_FEED_…` variable in the backend and worker environment. Its value is a header in `Name: value` form. Set the same variable name with a `_URL` suffix to the exact HTTPS feed URL. The worker sends that header only to the authorized URL and rejects redirects on authenticated requests.
+
 ### E04 Formats and briefs
 
 | Method and path | Purpose | Story |

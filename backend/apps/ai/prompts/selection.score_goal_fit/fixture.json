@@ -1,0 +1,12 @@
+{
+  "results": [
+    {
+      "candidate_id": 1,
+      "goal_fit_score": 72,
+      "rationale": "Teaches a small, repeatable routine, which matches the week's saves goal. Fits a short reel.",
+      "suggested_formats": ["reel", "story"],
+      "suggested_role": "educate",
+      "duplicate_of_content_item_id": null
+    }
+  ]
+}

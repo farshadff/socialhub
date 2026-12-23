@@ -244,6 +244,10 @@ def fixture_problems(task: str) -> list[str]:
         except (FileNotFoundError, json.JSONDecodeError) as exc:
             found.append(f"{task}: {name}: {exc}")
             continue
+        if variant and isinstance(value, dict) and set(value) == {"_raise"}:
+            if value["_raise"] in ("refused", "unavailable", "timeout", "rate_limited",
+                                  "bad_request", "web_search_failed"):
+                continue
         if schema is not None:
             try:
                 schema.model_validate(value)

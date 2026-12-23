@@ -12,7 +12,7 @@ import {
   Typography,
   theme,
 } from 'antd';
-import React, { useEffect, useState } from 'react';
+import { type FC, useEffect, useState } from 'react';
 import JobButton from '@/components/JobButton';
 import JobProgress from '@/components/JobProgress';
 import PageError from '@/components/PageError';
@@ -39,7 +39,7 @@ export const SYSTEM_STATUS_KEY = ['system', 'status'] as const;
 const DEPENDENCY_STATES = new Set(['ok', 'unavailable', 'unknown']);
 
 /** "OK" (success), "Unavailable" (error), "Unknown" (default): StatusTag kind `system`. */
-const StateTag: React.FC<{
+const StateTag: FC<{
   state: DependencyState | string | null | undefined;
 }> = ({ state }) => (
   <StatusTag
@@ -49,7 +49,7 @@ const StateTag: React.FC<{
 );
 
 /** "Ready", or "Missing {setting names}". */
-export const ReadyTag: React.FC<{ configured: boolean; missing: string[] }> = ({
+export const ReadyTag: FC<{ configured: boolean; missing: string[] }> = ({
   configured,
   missing,
 }) =>
@@ -114,7 +114,7 @@ export function aiTestLine(outcome: AiTestOutcome): {
   };
 }
 
-const AiTestResults: React.FC<{ result: AiTestResult }> = ({ result }) => {
+const AiTestResults: FC<{ result: AiTestResult }> = ({ result }) => {
   const rows = AI_TEST_PROVIDERS.flatMap(({ key }) => {
     const outcome = result[key];
     return outcome ? [{ key, ...aiTestLine(outcome) }] : [];
@@ -142,18 +142,20 @@ const AiTestResults: React.FC<{ result: AiTestResult }> = ({ result }) => {
   );
 };
 
-const ProviderValue: React.FC<{ status: AiProviderStatus }> = ({ status }) => (
+const ProviderValue: FC<{ status: AiProviderStatus }> = ({ status }) => (
   <Space size={8} wrap>
     <Typography.Text>{aiProviderLabel(status.provider)}</Typography.Text>
     {status.model ? (
       <Typography.Text code>{status.model}</Typography.Text>
     ) : null}
-    <ReadyTag configured={status.configured} missing={status.missing ?? []} />
+    {status.provider === 'disabled' ? null : (
+      <ReadyTag configured={status.configured} missing={status.missing ?? []} />
+    )}
   </Space>
 );
 
 /** AI providers card with "Run AI test" (E00-S05 Panel). */
-const AiCard: React.FC<{ status: SystemStatus }> = ({ status }) => {
+const AiCard: FC<{ status: SystemStatus }> = ({ status }) => {
   const { token } = theme.useToken();
   const queryClient = useQueryClient();
   const activeQuery = useActiveJob({
@@ -169,7 +171,7 @@ const AiCard: React.FC<{ status: SystemStatus }> = ({ status }) => {
     if (activeQuery.data && isActive(activeQuery.data.status)) {
       setTracked(activeQuery.data);
     }
-  }, [activeQuery.data?.id]);
+  }, [activeQuery.data]);
 
   const reload = () => {
     setTracked(null);
@@ -192,7 +194,13 @@ const AiCard: React.FC<{ status: SystemStatus }> = ({ status }) => {
           icon={<ExperimentOutlined />}
           kinds={[AI_TEST_KIND]}
           activeJob={tracked ?? activeQuery.data ?? null}
-          start={() => startAiTest()}
+          start={() =>
+            startAiTest(
+              AI_TEST_PROVIDERS.map(({ key }) => key).filter(
+                (key) => status.ai[key].provider !== 'disabled',
+              ),
+            )
+          }
           onStarted={(job) => {
             setResult(null);
             setTracked(job);
@@ -230,7 +238,7 @@ const AiCard: React.FC<{ status: SystemStatus }> = ({ status }) => {
   );
 };
 
-const ApplicationCard: React.FC<{ status: SystemStatus }> = ({ status }) => (
+const ApplicationCard: FC<{ status: SystemStatus }> = ({ status }) => (
   <ProCard title="Application" headerBordered>
     <DetailRows
       rows={[
@@ -266,7 +274,7 @@ const ApplicationCard: React.FC<{ status: SystemStatus }> = ({ status }) => (
   </ProCard>
 );
 
-const InstagramCard: React.FC<{ status: SystemStatus }> = ({ status }) => {
+const InstagramCard: FC<{ status: SystemStatus }> = ({ status }) => {
   const ig = status.instagram;
   return (
     <ProCard title="Instagram" headerBordered>
@@ -325,7 +333,7 @@ const InstagramCard: React.FC<{ status: SystemStatus }> = ({ status }) => {
   );
 };
 
-const StorageCard: React.FC<{ status: SystemStatus }> = ({ status }) => {
+const StorageCard: FC<{ status: SystemStatus }> = ({ status }) => {
   const storage = status.storage;
   return (
     <ProCard title="Storage" headerBordered>
@@ -347,7 +355,7 @@ const StorageCard: React.FC<{ status: SystemStatus }> = ({ status }) => {
 };
 
 /** Status tab (E00-S05 FE1): four cards from `GET /system/status/`. */
-const StatusTab: React.FC = () => {
+const StatusTab: FC = () => {
   const { token } = theme.useToken();
   const query = useQuery({
     queryKey: SYSTEM_STATUS_KEY,

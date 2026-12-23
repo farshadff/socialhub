@@ -4,7 +4,26 @@ Prepared 2026-11-22, revised 2026-11-22 to split delivery into two phases. Sourc
 
 All estimates in this document are planning estimates in ideal working days. The team that will build it has not checked them.
 
-> **Implementation status (December 2026):** the original phases below are planning history. The content engine is implemented, and public Instagram trend research uses Meta Unified Login for hashtag and professional-account signals. Automated publishing and Instagram metrics remain future work. See [INSTAGRAM-INTEGRATION.md](INSTAGRAM-INTEGRATION.md) for current setup.
+## Current MVP status
+
+Phase 1 implementation and demo audit, updated in the working tree on 2026-12-23. The phases and estimates below are the original delivery plan. The [root roadmap](../MVP-ROADMAP.md) records the earlier, broader PRD backlog.
+
+| Area | Evidence on `main` | Remaining work |
+| --- | --- | --- |
+| E00–E01 Foundation and weekly plan | Account, brand, planning, job and AI APIs are wired. The OpenRouter text adapter is integrated. Meta OAuth and token lifecycle code are present. | Supply an OpenRouter key and validate the deployed configuration. Confirm the pilot account, operators, goals and approved sources. |
+| E02 Trend research | Saved-source runs collect web, RSS and eligible Instagram signals. OpenRouter web search uses provider citations, and AI synthesis groups account signals into topics with hooks, format suggestions and evidence. | Verify live OpenRouter search and synthesis with a pilot query. Build the dedicated tracked-topic report and refresh workflow in the [topic research delivery plan](TOPIC-TRENDS-ROADMAP.md). Prove Meta hashtag and account access if used in the demo. |
+| E03 Feeds, ranking and selection | Integrated the feed, ranking, proposal and confirmation backend from `feature/e03-backend` with the current planning and content models. The panel uses Django for selection and content. | Run the selection workflow with a pilot source and live model, then confirm a candidate into a real slot in the deployed stack. |
+| E04–E06 Briefs, scripts and production | Content, brief, script, asset and production endpoints are mounted. Footage assembly and optional OpenAI image generation are implemented. | Verify the full plan-to-production path with the live model and renderer. Validate Persian output for each core format and each enabled optional production path. |
+| E07 Quality and review | Production submission transitions an item to `in_check`. The check and review screens call APIs without backend routes on `main`. | Implement the five checks, Pass/Revise/Escalate routing, bounded rework and operator review actions. Confirm that Pass hands off the checked revision to scheduling. |
+| E08 Scheduling and manual posting | Planning has slot rules and the panel has calendar and posting controls. The calendar and publication APIs are missing on `main`. | Implement persisted publications, automatic scheduling, calendar read and edit actions, a downloadable posting pack, and **Mark as published** with the Instagram link. |
+| E09 Manual metrics | The panel has post and account metric forms and views. The analytics APIs and checkpoint processing are missing on `main`. | Persist the 24 h and 7 d post checkpoints and 23 h Story checkpoint, manual follower counts, and due or missing-entry reminders. |
+| E10 Evaluation and feedback | The panel has report and repurpose screens. The corresponding evaluation, report and feedback APIs and jobs are missing on `main`. | Compare posts with goals and same-age baselines, produce weekly findings, apply accepted findings to the next plan and feed outperformers into candidate ranking. |
+| E11 Pilot readiness | Local container setup and login/shell browser specs exist. The overview panel expects a backend endpoint. | Restore the test baseline, implement the overview attention endpoint, production deployment and backup/restore runbook. Complete a real manual-posting pilot week and repeatable end-to-end acceptance without using seed data to skip operator steps. |
+| Phase 2 API automation | The official Graph adapter supports connection and research code paths. Its publishing and insights methods return `NotSupported`. | Build and pilot provider publishing, verification before retry, API metric collection and daily follower snapshots. The topic research release can run before this work. |
+
+The implemented workflow reaches production submission at `in_check`. The remaining workflow starts with E07 and covers post scheduling, manual publishing, metrics and feedback. The [application route registry](../backend/config/urls.py), [production submit service](../backend/apps/production/services/orchestration.py) and [Graph provider](../backend/apps/instagram/providers/graph_api.py) show the current integration boundaries.
+
+Use a fresh pilot account with approved sources for acceptance. Development can explicitly select the fake AI and Instagram providers. The demo environment example starts with OpenRouter text, manual Instagram handling and optional images disabled. The [discovery records](../discovery/README.md) still list pilot ownership and source approval as open.
 
 ## 0. Phases
 

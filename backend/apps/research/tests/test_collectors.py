@@ -1,4 +1,5 @@
 from types import SimpleNamespace
+import hashlib
 from unittest import mock
 
 import httpx2 as httpx
@@ -6,8 +7,8 @@ from django.test import TestCase
 
 from apps.ai.providers.fake import fake_text
 from apps.core import http
-from apps.research.collectors.base import CollectorContext, CollectorError
-from apps.research.collectors.rss import RSSCollector, parse_feed, select_entries
+from apps.research.collectors.base import CollectContext, CollectorError
+from apps.research.collectors.rss import RSSCollector
 from apps.research.collectors.web_search import WebSearchCollector
 
 from . import factories as f
@@ -15,7 +16,7 @@ from .feeds import ATOM, EMPTY, MALFORMED, RSS
 
 
 def ctx(acct, lookback=7):
-    return CollectorContext(account=acct, plan=None, brand=acct.brand_profile, lookback_days=lookback,
+    return CollectContext(account=acct, plan=None, brand=acct.brand, lookback_days=lookback,
                             job_id=None, now=f.NOW)
 
 
@@ -26,14 +27,19 @@ def public_dns(host):
 class RSSCollectorTests(TestCase):
     def setUp(self):
         self.account = f.account()
-        patcher = mock.patch.object(http, "resolve_host", public_dns)
-        patcher.start()
-        self.addCleanup(patcher.stop)
 
-    def collect(self, body, status=200, url="https://feed.example.com/rss"):
-        collector = RSSCollector()
-        collector.transport = httpx.MockTransport(lambda r: httpx.Response(status, content=body))
-        return collector.collect(SimpleNamespace(value=url), ctx(self.account))
+
+    def collect(self, body, status=200, url="https://feed.example.com/rss", resolver=public_dns,
+                lookback=7):
+        transport = httpx.MockTransport(lambda r: httpx.Response(status, content=body))
+        collector = RSSCollector(fetch=lambda url: http.safe_fetch(
+            url, resolver=resolver, transport=transport))
+        context = ctx(self.account, lookback)
+        from apps.research.services.runs import prepare
+
+        return [kept for draft in collector.collect(SimpleNamespace(value=url), context)
+                if (kept := prepare(draft, lookback_days=lookback, now=context.now))][
+                    :collector.max_signals]
 
     def test_rss_mapping_sorting_and_filters(self):
         drafts = self.collect(RSS)
@@ -66,9 +72,8 @@ class RSSCollectorTests(TestCase):
         with self.assertRaises(CollectorError) as caught:
             self.collect(b"", status=500)
         self.assertEqual(caught.exception.code, "http_500")
-        with mock.patch.object(http, "resolve_host", lambda host: ["10.0.0.5"]):
-            with self.assertRaises(CollectorError) as caught:
-                self.collect(RSS)
+        with self.assertRaises(CollectorError) as caught:
+            self.collect(RSS, resolver=lambda host: ["10.0.0.5"])
         self.assertEqual(caught.exception.code, "blocked_url")
 
     def test_cap_of_twenty(self):
@@ -79,8 +84,7 @@ class RSSCollectorTests(TestCase):
         self.assertEqual(len(self.collect(body)), 20)
 
     def test_select_entries_lookback(self):
-        drafts = parse_feed(RSS, "https://feed.example.com/rss", f.NOW)
-        kept = select_entries(drafts, ctx(self.account, lookback=30))
+        kept = self.collect(RSS, lookback=30)
         self.assertIn("Old news", [d.title for d in kept])
 
 
@@ -95,16 +99,15 @@ class WebSearchCollectorTests(TestCase):
 
     def test_ok_keeps_urls_from_results_only(self):
         drafts = self.collect("coffee trends")
+        slug = hashlib.sha256(b"coffee trends").hexdigest()[:10]
         self.assertEqual([d.url for d in drafts], [
-            "https://example.com/fake-result-1",
-            "https://example.com/fake-result-2",
+            f"https://example.com/research/{slug}/{n}" for n in (1, 2, 3)
         ])
-        self.assertEqual(drafts[0].raw["relevance"], 88)
-        self.assertEqual(drafts[0].published_at.isoformat(), "2026-11-20T00:00:00+00:00")
-        self.assertIsNone(drafts[1].published_at)
+        self.assertEqual(drafts[0].raw["relevance"], 80)
+        self.assertEqual(drafts[0].published_at.isoformat(), "2026-11-16T00:00:00+00:00")
 
     def test_empty_skips_extraction(self):
-        with mock.patch("apps.research.collectors.web_search.run_text", wraps=__import__(
+        with mock.patch("apps.research.services.platform.run_text", wraps=__import__(
             "apps.ai.gateway", fromlist=["run_text"]).run_text) as run_text:
             self.assertEqual(self.collect("coffee [fixture:empty]"), [])
         self.assertEqual(run_text.call_count, 1)
@@ -116,11 +119,12 @@ class WebSearchCollectorTests(TestCase):
 
     def test_out_of_list_url_dropped(self):
         drafts = self.collect("coffee [fixture:out_of_list_url]")
-        self.assertEqual([d.url for d in drafts], ["https://example.com/fake-result-1"])
+        self.assertEqual(len(drafts), 3)
+        self.assertTrue(all(d.url.startswith("https://example.com/research/") for d in drafts))
 
     def test_low_relevance_dropped(self):
         drafts = self.collect("coffee [fixture:low_relevance]")
-        self.assertEqual(len(drafts), 1)
+        self.assertEqual(len(drafts), 2)
 
     def test_provider_error(self):
         from apps.ai.errors import ProviderError

@@ -50,6 +50,7 @@ from .base import (
     InsightsResult,
     MediaRejected,
     NotFound,
+    NotSupported,
     PermissionMissing,
     Quota,
     QuotaExceeded,
@@ -348,6 +349,11 @@ class FakeProvider:
     def _published_in_window(self, state: dict) -> int:
         since = clock.now() - QUOTA_WINDOW
         return sum(1 for item in state["media"] if _dt(item["timestamp"]) >= since)
+
+    def _unsupported_research(self, *args, **kwargs):
+        raise NotSupported("Public Instagram research requires the Graph API.")
+
+    hashtag_search = hashtag_media = business_discovery = _unsupported_research
 
     def publishing_quota(self, token: str) -> Quota:
         _, state = self._call(token, "publishing_quota")

@@ -40,10 +40,27 @@ def max_topics() -> int:
     return int(getattr(settings, "SOCIALHUB_RESEARCH_MAX_TOPICS", 8))
 
 
+def fixture_runs(task: str):
+    from apps.ai.models import AIRun
+
+    return AIRun.objects.filter(task=task, provider=AIRun.Provider.FAKE, job__isnull=False).values(
+        "job_id"
+    )
+
+
+def fixture_signals():
+    return TrendSignal.objects.filter(kind="web_search", run__job_id__in=fixture_runs(
+        "research.extract_signals"
+    ))
+
+
 def select_signals(run) -> list[TrendSignal]:
     since = run.started_at - timedelta(days=int(run.params.get("lookback_days", 7)))
+    signals = TrendSignal.objects.filter(account_id=run.account_id, captured_at__gte=since)
+    if settings.SOCIALHUB_AI_TEXT_PROVIDER != "fake":
+        signals = signals.exclude(pk__in=fixture_signals().values("pk"))
     return list(
-        TrendSignal.objects.filter(account_id=run.account_id, captured_at__gte=since)
+        signals
         .annotate(moment=Coalesce(F("published_at"), F("captured_at")))
         .order_by("-moment", "-id")[:MAX_INPUT_SIGNALS]
     )

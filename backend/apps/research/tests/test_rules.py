@@ -95,11 +95,11 @@ class SourceValueTests(SimpleTestCase):
 
     @override_settings(SOCIALHUB_AI_TEXT_PROVIDER="anthropic", ANTHROPIC_API_KEY="")
     def test_availability_without_provider(self):
-        self.assertEqual(sources.availability("web_search").reason, "provider_not_configured")
-        self.assertTrue(sources.availability("rss").available)
+        self.assertEqual(sources.availability("web_search")[1], "provider_not_configured")
+        self.assertTrue(sources.availability("rss")[0])
 
     def test_availability_with_fake(self):
-        self.assertTrue(sources.availability("web_search").available)
+        self.assertTrue(sources.availability("web_search")[0])
 
 
 class TextTests(SimpleTestCase):
@@ -117,6 +117,7 @@ def _sig(kind="rss", url="https://a.example.com/x", author="", days_old=1, metri
         published_at=NOW - timedelta(days=days_old),
         captured_at=NOW,
         metrics=metrics or {},
+        percentile=None,
     )
 
 
@@ -142,10 +143,10 @@ class EvidenceTests(SimpleTestCase):
         self.assertEqual(evidence.source_diversity_component(one_origin_two_kinds), 50)
 
     def test_recency_boundaries(self):
-        self.assertEqual(evidence.recency_value(_sig(days_old=2), NOW), 100)
-        self.assertEqual(evidence.recency_value(_sig(days_old=14), NOW), 0)
+        self.assertEqual(evidence._signal_recency(_sig(days_old=2), NOW), 100)
+        self.assertEqual(evidence._signal_recency(_sig(days_old=14), NOW), 0)
         undated = SimpleNamespace(published_at=None, captured_at=NOW - timedelta(days=8))
-        self.assertEqual(evidence.recency_value(undated, NOW), 50)
+        self.assertEqual(evidence._signal_recency(undated, NOW), 50)
 
     def test_engagement(self):
         self.assertEqual(evidence.engagement_component([]), 50)
@@ -162,20 +163,21 @@ class EvidenceTests(SimpleTestCase):
             _sig(kind="manual", url="https://instagram.com/p/y", author="@homebarista", days_old=9,
                  metrics={"likes": 1}),
         ]
-        score, breakdown = evidence.compute(signals, [0.92, 0.40], NOW)
+        signals[2].percentile = 0.92
+        signals[3].percentile = 0.40
+        score, breakdown = evidence.score_facts(signals, NOW)
         self.assertEqual(
             breakdown, {"signal_count": 73, "source_diversity": 100, "recency": 89, "engagement": 92}
         )
         self.assertEqual(score, 87)
 
     def test_no_signals(self):
-        score, breakdown = evidence.compute([], [], NOW)
+        score, breakdown = evidence.score_facts([], NOW)
         self.assertEqual(score, 0)
         self.assertEqual(set(breakdown.values()), {0})
 
     @override_settings(SOCIALHUB_RESEARCH_EVIDENCE_WEIGHTS={"signal_count": 1, "recency": 0.5})
     def test_weights_check(self):
-        from django.core.exceptions import ImproperlyConfigured
+        from apps.research.checks import evidence_weights_check
 
-        with self.assertRaises(ImproperlyConfigured):
-            evidence.check_weights()
+        self.assertEqual(evidence_weights_check(None)[0].id, "research.E001")

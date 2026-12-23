@@ -103,10 +103,11 @@ def _is_ip(host: str) -> bool:
 
 def safe_fetch(url: str, *, timeout: float = DEFAULT_TIMEOUT, max_bytes: int = DEFAULT_MAX_BYTES,
                max_redirects: int = DEFAULT_MAX_REDIRECTS,
+               headers: dict[str, str] | None = None,
                transport: httpx.BaseTransport | None = None,
                resolver: Resolver = system_resolver) -> FetchResult:
     """GET `url` safely. Raises `BlockedURL`, `FetchTimeout` or `FetchHTTPError` (status >= 400)."""
-    headers = {"User-Agent": settings.SOCIALHUB_HTTP_USER_AGENT, "Accept": "*/*"}
+    headers = {"User-Agent": settings.SOCIALHUB_HTTP_USER_AGENT, "Accept": "*/*", **(headers or {})}
     current = url
     with httpx.Client(transport=transport, timeout=timeout, follow_redirects=False,
                       headers=headers, trust_env=False) as client:

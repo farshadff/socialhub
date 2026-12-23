@@ -92,8 +92,9 @@ def provider_status(kind: str) -> dict:
         provider = settings.SOCIALHUB_AI_TEXT_PROVIDER
         missing = []
         if provider != "fake":
-            if not settings.ANTHROPIC_API_KEY:
-                missing.append("ANTHROPIC_API_KEY")
+            key = {"anthropic": "ANTHROPIC_API_KEY", "openrouter": "OPENROUTER_API_KEY"}[provider]
+            if not getattr(settings, key):
+                missing.append(key)
             if not settings.SOCIALHUB_AI_TEXT_MODEL:
                 missing.append("SOCIALHUB_AI_TEXT_MODEL")
         return {
@@ -106,16 +107,18 @@ def provider_status(kind: str) -> dict:
     if kind == "image":
         provider = settings.SOCIALHUB_AI_IMAGE_PROVIDER
         missing = []
-        if provider != "fake":
+        if provider == "openai":
             if not settings.OPENAI_API_KEY:
                 missing.append("OPENAI_API_KEY")
             if not settings.SOCIALHUB_AI_IMAGE_MODEL:
                 missing.append("SOCIALHUB_AI_IMAGE_MODEL")
         return {
             "provider": provider,
-            "configured": not missing,
+            "configured": provider != "disabled" and not missing,
             "missing": missing,
-            "model": FAKE_MODEL if provider == "fake" else settings.SOCIALHUB_AI_IMAGE_MODEL,
+            "model": {"fake": FAKE_MODEL, "openai": settings.SOCIALHUB_AI_IMAGE_MODEL}.get(
+                provider, ""
+            ),
         }
     raise ValueError(f"Unknown provider kind {kind!r}; use 'text' or 'image'.")
 
@@ -129,10 +132,10 @@ def models_without_price() -> list[str]:
     """Configured real models with no row in `SOCIALHUB_AI_PRICES`."""
     prices = settings.SOCIALHUB_AI_PRICES or {}
     models = set()
-    if settings.SOCIALHUB_AI_TEXT_PROVIDER != "fake":
+    if settings.SOCIALHUB_AI_TEXT_PROVIDER == "anthropic":
         models.add(settings.SOCIALHUB_AI_TEXT_MODEL)
         models.update((settings.SOCIALHUB_AI_TEXT_MODEL_OVERRIDES or {}).values())
-    if settings.SOCIALHUB_AI_IMAGE_PROVIDER != "fake":
+    if settings.SOCIALHUB_AI_IMAGE_PROVIDER == "openai":
         models.add(settings.SOCIALHUB_AI_IMAGE_MODEL)
     return sorted(m for m in models if m and m not in prices)
 
@@ -293,7 +296,8 @@ class _Call:
         status = provider_status(self.kind)
         if not status["configured"]:
             missing = status["missing"]
-            self.fail(ProviderNotConfigured(f"{missing[0]} is not set."), latency_ms=0)
+            detail = f"{missing[0]} is not set." if missing else "Image generation is disabled."
+            self.fail(ProviderNotConfigured(detail), latency_ms=0)
 
     def attempt(self, fn):
         """Run `fn` with the retry policy of rule 18; return its result or raise the error."""
@@ -390,7 +394,7 @@ def _dump(data):
 def run_text(task: str, *, variables: dict, schema=None, images: list[ImageInput] | None = None,
              web_search: WebSearchOptions | None = None, account_id: int | None = None,
              job_id=None) -> TextResult:
-    """Run a text task through the configured text provider (Claude or fake)."""
+    """Run a text task through the configured text provider."""
     spec = _spec(task, "text")
     if schema is not None and web_search is not None:
         raise ValueError("Pass either `schema` or `web_search`, not both: run a search call, "
@@ -457,6 +461,8 @@ def run_text(task: str, *, variables: dict, schema=None, images: list[ImageInput
         units["web_searches"] = response.web_searches
     if provider == "fake":
         cost, price_missing = Decimal(0), False
+    elif response.cost_usd is not None:
+        cost, price_missing = response.cost_usd.quantize(SIX_PLACES, rounding=ROUND_HALF_UP), False
     else:
         cost, price_missing = text_cost(
             response.model or model, cache_read_tokens=response.cache_read_tokens,

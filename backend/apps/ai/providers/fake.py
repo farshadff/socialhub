@@ -121,7 +121,10 @@ def _default_output(task: str, variables: dict, variant: str | None):
     build = registry.fake_builder(task)
     if build is not None:
         return build(variables, variant)
-    return registry.fixture(task, variant)
+    output = registry.fixture(task, variant)
+    if isinstance(output, dict) and "_raise" in output:
+        return _error(output["_raise"])
+    return output
 
 
 def select_output(task: str, variables: dict):
@@ -136,7 +139,7 @@ def select_output(task: str, variables: dict):
             return _default_output(task, variables, shared["variant"] or None)
     found, value = fake_text.get(task)
     if found:
-        return value
+        return value(variables) if callable(value) and not isinstance(value, type) else value
     return _default_output(task, variables, variant_from(variables))
 
 

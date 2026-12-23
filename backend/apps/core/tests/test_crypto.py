@@ -112,7 +112,7 @@ def test_missing_or_invalid_key_fails_startup(value):
     assert "SOCIALHUB_ENCRYPTION_KEY" in result.stderr
 
 
-def test_graph_api_default_provider_is_refused():
+def test_graph_api_default_provider_requires_oauth_config():
     result = _load_settings({"SOCIALHUB_ENCRYPTION_KEY": KEY_A,
                              "SOCIALHUB_IG_ALLOWED_PROVIDERS": "graph_api,manual",
                              "SOCIALHUB_IG_DEFAULT_PROVIDER": "graph_api",
@@ -120,7 +120,7 @@ def test_graph_api_default_provider_is_refused():
                              "SOCIALHUB_META_REDIRECT_URI": "https://social.example.com/cb/",
                              "SOCIALHUB_IG_API_VERSION": "v23.0"})
     assert result.returncode != 0
-    assert "graph_api adapter is not built" in result.stderr
+    assert "SOCIALHUB_META_CONFIG_ID is not set" in result.stderr
 
 
 def test_hosted_graph_api_needs_the_meta_settings():

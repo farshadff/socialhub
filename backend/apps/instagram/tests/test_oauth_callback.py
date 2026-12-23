@@ -47,8 +47,9 @@ def test_connect_returns_fake_authorize_url_and_stores_state(admin_api, admin_us
         "http://localhost:8000/api/v1/instagram/oauth/callback/?code=fake-ok&state=")
     state = url.rsplit("state=", 1)[1]
     assert len(state) >= 43
-    assert cache.get(oauth_state_key(state)) == {
-        "account_id": account.pk, "user_id": admin_user.pk, "provider": "fake"}
+    with freeze_time("2026-11-24 09:15:00"):
+        assert cache.get(oauth_state_key(state)) == {
+            "account_id": account.pk, "user_id": admin_user.pk, "provider": "fake"}
 
 
 def test_fake_ok_connects_the_account(admin_api, account):
@@ -79,7 +80,8 @@ def test_fake_ok_connects_the_account(admin_api, account):
     assert connection.access_token_encrypted.startswith("gAAAAA")
     assert crypto.decrypt(connection.access_token_encrypted) == f"fake-token-{account.pk}-1"
 
-    body = admin_api.get(connection_url(account)).json()
+    with freeze_time("2026-11-24 09:15:00"):
+        body = admin_api.get(connection_url(account)).json()
     assert body["status"] == "connected" and body["has_token"] is True
     assert "fake-token" not in str(body) and "access_token" not in str(body)
 

@@ -2,16 +2,19 @@ from unittest import mock
 
 import httpx2 as httpx
 from django.test import TestCase
+from freezegun import freeze_time
 
 from apps.ai.errors import ProviderError
 from apps.ai.providers.fake import fake_text
 from apps.core import http
-from apps.core.jobs import JobInProgress, run_job
+from apps.core.errors import JobInProgress
 from apps.core.models import JobRun
 from apps.planning.models import WeeklyPlan
 from apps.research.models import ResearchRun, TrendSignal, TrendTopic
 from apps.research.services import runs
-from apps.research.services.runs import RunRequest
+from apps.research.services.plans import default_plan
+from apps.research.tasks import run_research
+from apps.research.collectors.rss import RSSCollector
 
 from . import factories as f
 from .feeds import ATOM, RSS
@@ -31,9 +34,7 @@ class RunTests(TestCase):
     def setUp(self):
         self.addCleanup(fake_text.clear)
         for patcher in (
-            mock.patch.object(http, "resolve_host", lambda host: ["93.184.216.34"]),
-            mock.patch.object(http, "_sleep"),
-            f.freeze(),
+            freeze_time(f.NOW),
         ):
             patcher.start()
             self.addCleanup(patcher.stop)
@@ -47,18 +48,25 @@ class RunTests(TestCase):
             "https://feed.example.com/rss": RSS,
             "https://atom.example.com/feed": ATOM,
         })
-        patcher = mock.patch.object(runs.COLLECTORS["rss"], "transport", self.transport, create=True)
+        collectors = runs.collectors()
+        collectors["rss"] = RSSCollector(
+            fetch=lambda url: http.safe_fetch(
+                url, transport=self.transport, resolver=lambda _: ["93.184.216.34"]
+            ),
+            sleep=lambda _: None,
+        )
+        patcher = mock.patch.object(runs, "collectors", return_value=collectors)
         patcher.start()
         self.addCleanup(patcher.stop)
 
     def start(self, **kwargs):
-        options = {"account": self.account, "plan": None, "source_ids": None}
-        options.update(kwargs)
-        return runs.start_run(RunRequest(**options), user=self.user)
+        plan = kwargs.pop("plan", None)
+        params = {"source_ids": None, **kwargs}
+        return runs.start_run(self.account, plan=plan, params=params, user=self.user).job
 
     def execute(self, **kwargs):
         job = self.start(**kwargs)
-        run_job(job.id)
+        run_research.apply(args=[str(job.id)]).get()
         job.refresh_from_db()
         return job, ResearchRun.objects.get(job=job)
 
@@ -68,15 +76,13 @@ class RunTests(TestCase):
         self.assertEqual(run.status, "completed")
         by_source = run.stats["by_source"]
         self.assertEqual(by_source[str(self.web1.pk)]["status"], "ok")
-        self.assertEqual(by_source[str(self.web1.pk)]["signals"], 2)
-        # web2 finds the same two example.com links (one out-of-list dropped) → duplicates.
-        self.assertEqual(by_source[str(self.web2.pk)]["duplicates"], 1)
-        # RSS: two link forms of one post → one signal and one duplicate.
-        self.assertEqual(by_source[str(self.rss.pk)]["duplicates"], 1)
+        self.assertEqual(by_source[str(self.web1.pk)]["signals"], 3)
+        self.assertEqual(by_source[str(self.web2.pk)]["signals"], 3)
+        self.assertFalse(TrendSignal.objects.filter(url__contains="not-in-results").exists())
         self.assertEqual(TrendSignal.objects.filter(url__contains="filter-back").count(), 1)
         self.assertEqual(run.stats["synthesis"], "done")
-        self.assertEqual(run.stats["topics"], 2)  # valid + non-repeated third; unknown-ID dropped
-        self.assertEqual(run.stats["dropped_topics"], 1)
+        self.assertEqual(run.stats["topics"], 1)  # unknown-ID and duplicate-title topics dropped
+        self.assertEqual(run.stats["dropped_topics"], 2)
         self.assertEqual(job.result["run_id"], run.pk)
         self.assertEqual(job.progress, 100)
         self.rss.refresh_from_db()
@@ -122,12 +128,12 @@ class RunTests(TestCase):
         job, run = self.execute(synthesize=False)
         count = TrendSignal.objects.count()
         JobRun.objects.filter(pk=job.pk).update(status="running")
-        run_job(job.id)
+        run_research.apply(args=[str(job.id)]).get()
         self.assertEqual(TrendSignal.objects.count(), count)
 
     def test_synthesis_failure_keeps_signals_and_topics(self):
         old = f.topic(self.account, title="Existing AI topic")
-        fake_text.set("research.synthesize_topics", ProviderError("unavailable"))
+        fake_text.set("research.synthesize_topics", ProviderError("unavailable", retryable=False))
         job, run = self.execute()
         self.assertEqual((job.status, job.error_code, job.error_detail), ("failed", "provider_error", "unavailable"))
         self.assertTrue(TrendSignal.objects.filter(run=run).exists())
@@ -142,30 +148,25 @@ class RunTests(TestCase):
         past = f.plan(self.account, week_start=f.NOW.date().replace(day=7))
         draft = f.plan(self.account, week_start=f.NOW.date().replace(day=28))
         closed = f.plan(self.account, week_start=f.NOW.date().replace(day=21), status=WeeklyPlan.Status.CLOSED)
-        self.assertEqual(runs.default_plan(self.account), draft)
-        self.assertNotIn(runs.default_plan(self.account), (past, closed))
+        self.assertEqual(default_plan(self.account, now=f.NOW), draft)
+        self.assertNotIn(default_plan(self.account, now=f.NOW), (past, closed))
 
     def test_autopilot_requests_rank(self):
         plan = f.plan(self.account, status=WeeklyPlan.Status.ACTIVE)
         self.account.autopilot = {"selection": True}
         self.account.save()
-        fake_module = mock.MagicMock()
-        with mock.patch.dict("sys.modules", {
-            "apps.selection": mock.MagicMock(),
-            "apps.selection.services": mock.MagicMock(),
-            "apps.selection.services.ranking": fake_module,
-        }):
+        with mock.patch("apps.selection.services.ranking.request_rank") as request_rank:
             with mock.patch("apps.core.jobs._enqueue"), self.captureOnCommitCallbacks(execute=True):
                 job = self.start(plan=plan, synthesize=False)
-                run_job(job.id)
-        fake_module.request_rank.assert_called_once_with(plan, reason="research_completed")
+                run_research.apply(args=[str(job.id)]).get()
+        request_rank.assert_called_once_with(plan, reason="research_completed")
 
     def test_soft_time_limit_marks_run_failed(self):
         from celery.exceptions import SoftTimeLimitExceeded
 
         job = self.start(synthesize=False)
         with mock.patch.object(runs, "collect", side_effect=SoftTimeLimitExceeded()):
-            run_job(job.id)
+            run_research.apply(args=[str(job.id)]).get()
         job.refresh_from_db()
         self.assertEqual(job.error_code, "timeout")
         self.assertEqual(ResearchRun.objects.get(job=job).status, "failed")

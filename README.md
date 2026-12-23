@@ -2,7 +2,7 @@
 
 This is the container-first foundation for the internal Instagram MVP. It currently includes a Django/DRF API, an English Ant Design Pro admin preview, PostgreSQL, Redis, a Celery worker, a separate render worker, and one Celery Beat scheduler.
 
-Locally everything runs without external accounts: the AI gateway uses its `fake` text and image providers, and Instagram accounts connect through the `fake` provider (or `manual`, which never calls Instagram). The Meta `graph_api` provider is reserved but not built yet; selecting it fails with `provider_not_configured`. Publishing is switched on per account in Settings → Accounts → Automation, and only for a connected account. Do not put provider credentials in this checkout.
+The standard configuration uses OpenRouter for text and web research, manual Instagram posting, and template-based media production. Image generation is optional and disabled by default. See the [Phase 1 roadmap](docs/ROADMAP.md#current-mvp-status) for the workflow's implementation status.
 
 ## Requirements
 
@@ -21,7 +21,9 @@ docker compose up --build -d
 docker compose exec backend python manage.py migrate
 ```
 
-`.env.example` contains local-only credentials, a local-only encryption key and fake-provider defaults; do not use these values outside local development. To call real models, set `ANTHROPIC_API_KEY` (and `OPENAI_API_KEY` plus `SOCIALHUB_AI_IMAGE_MODEL` for images) in `.env` and switch the providers as described there.
+Set `OPENROUTER_API_KEY` in the gitignored `.env`. For an existing installation, also set `SOCIALHUB_AI_TEXT_PROVIDER=openrouter`, `SOCIALHUB_AI_TEXT_MODEL=openai/gpt-5.2`, and `SOCIALHUB_AI_IMAGE_PROVIDER=disabled` for a template-only demo. Apply the environment change with `docker compose up -d --build --force-recreate backend worker render-worker scheduler`. In **Settings → System**, test the text provider. In **Research**, save a web query, run the account’s sources and open the resulting signal links.
+
+To enable optional image generation, set `SOCIALHUB_AI_IMAGE_PROVIDER=openai`, `OPENAI_API_KEY` and `SOCIALHUB_AI_IMAGE_MODEL`. The direct Anthropic text adapter is also available with `SOCIALHUB_AI_TEXT_PROVIDER=anthropic`, an Anthropic model ID and `ANTHROPIC_API_KEY`. Keep credentials in the deployment environment and use the local sample database settings only for development.
 
 The initial image build includes Python/JavaScript dependency installation, Chromium, FFmpeg, and Noto fonts for the render-worker image. The scheduler is a single Compose service. Migrations run explicitly after PostgreSQL is healthy; workers do not race migrations during startup.
 
@@ -79,7 +81,7 @@ The development containers use Django's runserver and Umi Max's dev server. This
 
 The current API contract is documented in [docs/openapi.yaml](docs/openapi.yaml). API errors use a Persian safe message, an English machine code, optional field paths, a request ID in both the body and `X-Request-ID`, and a retryability flag. Session-authenticated API views use `403 authentication_required` for an unauthenticated session; permission denials use `403 permission_denied`. New API views require authentication by default; only the API root, the health checks, `/auth/csrf/` and `/auth/login/` are public. Every `POST`, `PUT`, `PATCH` and `DELETE` needs `X-CSRFToken`, otherwise `403 csrf_failed`.
 
-The panel calls the API through the same-origin `/api/v1/` proxy. The Ant Design Pro template's example pages use its local development mocks.
+The panel calls Django through the same-origin `/api/v1/` proxy.
 
 ## Versions checked for this scaffold
 

@@ -13,7 +13,8 @@ from __future__ import annotations
 from datetime import datetime, time, timedelta
 from zoneinfo import ZoneInfo
 
-from django.core.management.base import BaseCommand
+from django.conf import settings
+from django.core.management.base import BaseCommand, CommandError
 from django.db import transaction
 from django.utils import timezone
 
@@ -53,6 +54,8 @@ class Command(BaseCommand):
                             help="Run the pipeline for each item (starts brief generation).")
 
     def handle(self, *args, handle, advance, **options):
+        if not settings.DEBUG:
+            raise CommandError("Demo fixtures require DJANGO_DEBUG=true.")
         with transaction.atomic():
             account, created = InstagramAccount.objects.get_or_create(
                 handle=handle, defaults={"display_name": "Green Home (demo)",

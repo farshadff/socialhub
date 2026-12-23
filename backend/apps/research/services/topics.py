@@ -49,6 +49,15 @@ def mark_used(topic_id: int) -> TrendTopic:
     return topic
 
 
+@transaction.atomic
+def release(topic_id: int) -> TrendTopic:
+    topic = TrendTopic.objects.select_for_update().get(pk=topic_id)
+    if topic.status == S.USED:
+        topic.status = S.SHORTLISTED
+        topic.save(update_fields=["status", "updated_at"])
+    return topic
+
+
 def title_taken(account, plan, title: str, *, exclude_id: int | None = None) -> bool:
     """Another non-dismissed topic of the same account and plan has this title (rule 26)."""
     key = normalized_key(title)

@@ -269,7 +269,7 @@ def test_old_provider_settings_are_gone():
 
 def _import_settings(**env):
     base = {k: v for k, v in os.environ.items()
-            if not k.startswith(("SOCIALHUB_", "DJANGO_", "ANTHROPIC", "OPENAI"))}
+            if not k.startswith(("SOCIALHUB_", "DJANGO_", "ANTHROPIC", "OPENAI", "OPENROUTER"))}
     base.update({"DJANGO_SECRET_KEY": "x", "SOCIALHUB_MEDIA_BACKEND": "s3",
                  "SOCIALHUB_S3_BUCKET": "b", "SOCIALHUB_S3_ACCESS_KEY_ID": "a",
                  "SOCIALHUB_S3_SECRET_ACCESS_KEY": "s", **env})
@@ -278,7 +278,7 @@ def _import_settings(**env):
 
 
 def test_fake_provider_refused_without_debug():
-    result = _import_settings(DJANGO_DEBUG="false")
+    result = _import_settings(DJANGO_DEBUG="false", SOCIALHUB_AI_TEXT_PROVIDER="fake")
     assert result.returncode != 0 and "fake AI provider" in result.stderr
     result = _import_settings(DJANGO_DEBUG="false", SOCIALHUB_AI_TEXT_PROVIDER="anthropic",
                               SOCIALHUB_AI_IMAGE_PROVIDER="openai")

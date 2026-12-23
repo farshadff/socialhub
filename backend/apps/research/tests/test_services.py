@@ -97,12 +97,11 @@ class RunServiceTests(TestCase):
         web = make_source(self.account, kind="web_search", value="coffee trends", label="Web")
         with mock.patch("apps.research.services.platform.text_provider_configured",
                         return_value=False):
-            self.execute({"https://good.example/feed": [draft("https://x.example/z")]})
+            ctx = self.execute({"https://good.example/feed": [draft("https://x.example/z")]})
         self.assertNotIn(str(self.bad.pk), self.run.stats["by_source"])
         self.assertEqual(self.run.stats["by_source"][str(web.pk)]["status"],
                          "error:provider_not_configured")
-        order = list(self.run.stats["by_source"])
-        self.assertEqual(order[0], str(web.pk))  # web search before RSS
+        self.assertTrue(ctx.progress_calls[0][1].startswith("Collecting Web (1 of 2)"))
 
     def test_redelivered_task_exits(self):
         self.run.status = "completed"

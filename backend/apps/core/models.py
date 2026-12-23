@@ -83,3 +83,28 @@ class JobRun(TimestampedModel):
     @property
     def is_active(self) -> bool:
         return self.status in self.ACTIVE_STATUSES
+
+
+class IdempotencyKey(models.Model):
+    """The first successful response of an idempotent request (E03-S03, API.md Idempotency).
+
+    Rows older than 24 hours are deleted daily by `core.prune_idempotency_keys`.
+    """
+
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="+")
+    key = models.CharField(max_length=64)
+    method = models.CharField(max_length=10)
+    path = models.CharField(max_length=500)
+    request_hash = models.CharField(max_length=64)
+    response_status = models.PositiveSmallIntegerField()
+    response_body = models.JSONField(null=True, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(
+                fields=["user", "method", "path", "key"], name="idempotency_key_unique"
+            ),
+        ]
+        indexes = [models.Index(fields=["created_at"], name="idempotency_created")]

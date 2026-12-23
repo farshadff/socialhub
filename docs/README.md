@@ -8,7 +8,7 @@ The MVP-*.md and MVP-*.csv files in the repository root describe an earlier, wid
 
 The original roadmap describes two phases (details in [ROADMAP.md](ROADMAP.md) section 0). Current implementation status:
 
-- The content engine and operator panel are implemented.
+- The panel and backend cover planning, research and content production. Feed ranking and selection, checks, manual publishing, measurement and feedback still need backend integration. See the [current MVP status](ROADMAP.md#current-mvp-status).
 - Public Instagram trend research uses Meta Unified Login for hashtag and professional-account signals.
 - Instagram account connection through Meta is available for the official provider.
 - Automated publishing and Instagram metrics remain unimplemented; manual posting and metric entry remain available.
@@ -20,6 +20,7 @@ The roadmap and story estimates remain useful as the original delivery plan; thi
 | Document | Read it for |
 | --- | --- |
 | [ROADMAP.md](ROADMAP.md) | Scope, the story list with estimates, release plan, risks, open decisions |
+| [TOPIC-TRENDS-ROADMAP.md](TOPIC-TRENDS-ROADMAP.md) | Saved topic and hashtag tracking, AI content recommendations, and pilot acceptance |
 | [ARCHITECTURE.md](ARCHITECTURE.md) | Stack, backend apps, the content pipeline and its states, background work, how it scales later |
 | [DATA-MODEL.md](DATA-MODEL.md) | Every table, field and enum |
 | [API.md](API.md) | API conventions and the full endpoint index |

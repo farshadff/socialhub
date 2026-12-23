@@ -44,7 +44,7 @@ class SynthesisTests(TestCase):
         fake_text.set("research.synthesize_topics", {"topics": list(drafts)})
 
     def test_validation_rules(self):
-        brand = self.account.brand_profile
+        brand = self.account.brand
         brand.banned_terms = ["forbidden"]
         brand.save()
         ids = [s.pk for s in self.signals]
@@ -57,7 +57,7 @@ class SynthesisTests(TestCase):
             topic_json("good   TOPIC", ids),
         )
         outcome = synthesis.synthesize(self.run)
-        self.assertEqual((outcome.topics, outcome.dropped), (2, 4))
+        self.assertEqual((outcome.topics, outcome.dropped_topics), (2, 4))
         good = TrendTopic.objects.get(title="Good topic")
         self.assertEqual(sorted(good.signals.values_list("pk", flat=True)), sorted(ids[:2]))
         self.assertEqual((good.origin, good.status, good.plan), ("ai", "new", self.plan))
@@ -93,13 +93,13 @@ class SynthesisTests(TestCase):
         old = f.topic(self.account, plan=self.plan, title="Old")
         self.respond(topic_json("Bad", [999999]))
         outcome = synthesis.synthesize(self.run)
-        self.assertEqual((outcome.topics, outcome.state), (0, "done"))
+        self.assertEqual((outcome.topics, outcome.synthesis), (0, "done"))
         self.assertTrue(TrendTopic.objects.filter(pk=old.pk).exists())
 
     def test_transaction_rolls_back(self):
         old = f.topic(self.account, plan=self.plan, title="Old")
         self.respond(topic_json("New", [self.signals[0].pk]))
-        with mock.patch.object(synthesis.evidence, "rescore", side_effect=RuntimeError("boom")):
+        with mock.patch.object(synthesis.evidence, "score_topic", side_effect=RuntimeError("boom")):
             with self.assertRaises(RuntimeError):
                 synthesis.synthesize(self.run)
         self.assertTrue(TrendTopic.objects.filter(pk=old.pk).exists())
@@ -109,7 +109,23 @@ class SynthesisTests(TestCase):
         self.signals[0].delete()
         self.signals[1].delete()
         fake_text.set("research.synthesize_topics", AssertionError("must not be called"))
-        self.assertEqual(synthesis.synthesize(self.run).state, "skipped_too_few_signals")
+        self.assertEqual(synthesis.synthesize(self.run).synthesis, "skipped_too_few_signals")
+
+    def test_live_synthesis_excludes_fixture_web_evidence(self):
+        from django.test import override_settings
+
+        from apps.ai.models import AIRun
+
+        fake = f.signal(self.account, kind="web_search", run=self.run)
+        rss = f.signal(self.account, kind="rss", run=self.run)
+        AIRun.objects.create(
+            account=self.account, job=self.run.job, provider=AIRun.Provider.FAKE,
+            task="research.extract_signals", status=AIRun.Status.OK,
+        )
+        with override_settings(SOCIALHUB_AI_TEXT_PROVIDER="openrouter"):
+            signal_ids = {signal.pk for signal in synthesis.select_signals(self.run)}
+        self.assertNotIn(fake.pk, signal_ids)
+        self.assertIn(rss.pk, signal_ids)
 
     def test_persian_text_kept_unchanged(self):
         title = "قهوه‌ی دمی در خانه"
@@ -127,7 +143,7 @@ class TopicServiceTests(TestCase):
         self.assertEqual(topics.mark_used(item.pk).status, "used")
         self.assertEqual(topics.release(item.pk).status, "shortlisted")
         dismissed = f.topic(self.account, status="dismissed")
-        from apps.core.exceptions import InvalidTransition
+        from apps.core.errors import InvalidTransition
 
         with self.assertRaises(InvalidTransition):
             topics.mark_used(dismissed.pk)
@@ -140,5 +156,5 @@ class TopicServiceTests(TestCase):
             item = f.topic(self.account, signals=[sigs[3]])
             from apps.research.services import evidence
 
-            score, breakdown = evidence.score_topic(item, f.NOW)
+            breakdown = evidence.score_topic(item, f.NOW).evidence_breakdown
         self.assertEqual(breakdown["engagement"], 80)

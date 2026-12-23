@@ -1,5 +1,7 @@
 # Social Hub MVP implementation roadmap
 
+> This is the original PRD planning backlog. See the [current MVP status](docs/ROADMAP.md#current-mvp-status) and the [topic research delivery plan](docs/TOPIC-TRENDS-ROADMAP.md) for the next implementation work.
+
 Planning date: 19 November 2026. Status: implementation has started with the US-005 local scaffold and US-006 API error contract; container and application validation remain pending because Docker, Django/DRF and npm are unavailable in the current workspace.
 
 Product source: [Social Hub Phase 1 PRD](<Social Hub.md>). The PRD remains the authority for product behavior. Technical choices, estimates, operating defaults and thresholds below are implementation proposals unless the PRD explicitly supplies them.

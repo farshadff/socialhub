@@ -6,7 +6,7 @@ ARG SOCIALHUB_FRONTEND_INSTALL_DEPS=true
 
 COPY package.json package-lock.json ./
 RUN if [ "$SOCIALHUB_FRONTEND_INSTALL_DEPS" = "true" ]; then \
-      npm ci --no-audit --no-fund --fetch-retries=5 --fetch-timeout=120000; \
+      npm ci --legacy-peer-deps --no-audit --no-fund --fetch-retries=5 --fetch-timeout=120000; \
     else \
       echo "Skipping npm ci because frontend dependencies are supplied separately."; \
     fi

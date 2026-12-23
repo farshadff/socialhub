@@ -9,6 +9,7 @@ image content-policy rejection. A text call that completed returns a `TextRespon
 from __future__ import annotations
 
 from dataclasses import dataclass, field
+from decimal import Decimal
 from typing import Any
 
 OUTCOME_OK = "ok"
@@ -56,6 +57,7 @@ class TextResponse:
     cache_read_tokens: int = 0
     cache_write_tokens: int = 0
     web_searches: int = 0
+    cost_usd: Decimal | None = None
     fallback_used: bool = False
     request_id: str | None = None
     reason: str = ""  # short diagnostic for invalid output, never shown to users

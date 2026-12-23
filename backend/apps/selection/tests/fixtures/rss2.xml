@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0" xmlns:media="http://search.yahoo.com/mrss/">
+  <channel>
+    <title>Company blog</title>
+    <link>https://example.com/blog</link>
+    <description>News from the company</description>
+    <item>
+      <guid>https://example.com/blog/how-we-cut-delivery-time</guid>
+      <title>How we cut delivery time by &lt;b&gt;30%&lt;/b&gt;</title>
+      <link>https://example.com/blog/how-we-cut-delivery-time</link>
+      <description>&lt;p&gt;A look at the three changes in our   warehouse process.&lt;/p&gt;&lt;img src="https://example.com/inline.jpg"/&gt;</description>
+      <media:thumbnail url="https://example.com/media/delivery.jpg"/>
+      <pubDate>Sat, 21 Nov 2026 06:30:00 GMT</pubDate>
+    </item>
+    <item>
+      <guid>post-2</guid>
+      <title>Our warehouse in numbers</title>
+      <link>https://example.com/blog/warehouse</link>
+      <description>&lt;p&gt;Key figures.&lt;/p&gt;&lt;img src="https://example.com/figures.png"/&gt;</description>
+      <pubDate>Fri, 13 Oct 2026 08:00:00 GMT</pubDate>
+    </item>
+    <item>
+      <guid>post-3</guid>
+      <title>Undated note</title>
+      <link>https://example.com/blog/undated</link>
+      <enclosure url="https://example.com/cover.jpg" type="image/jpeg" length="100"/>
+    </item>
+  </channel>
+</rss>

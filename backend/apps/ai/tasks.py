@@ -68,3 +68,5 @@ TASKS.update({
     "research.synthesize_topics": TaskSpec(provider="text", effort="high", max_tokens=32000,
                                            stream=True),
 })
+
+TASKS["selection.score_goal_fit"] = TaskSpec(provider="text", effort="medium", max_tokens=8000)

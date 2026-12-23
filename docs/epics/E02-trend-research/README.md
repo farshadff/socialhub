@@ -24,7 +24,7 @@ Before a week is planned in detail, the system looks at what the account's audie
 
 **Left for later**
 
-- Scheduled (automatic) research runs. The run service is callable from Celery Beat; only the schedule is missing.
+- Saved topic and hashtag research, automatic refresh and AI content recommendations are planned in the [topic research delivery plan](../../TOPIC-TRENDS-ROADMAP.md).
 - Google Trends, YouTube, X, TikTok or paid trend APIs. Each is one more collector.
 - Embedding-based clustering and cross-week topic tracking.
 - Storing thumbnails, screenshots or page snapshots as evidence.

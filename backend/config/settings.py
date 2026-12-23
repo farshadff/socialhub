@@ -118,9 +118,13 @@ SOCIALHUB_DEFAULT_ACCOUNT_TIME_ZONE = os.environ.get(
 # AI gateway (E00-S05, docs/AI-INTEGRATION.md section 1). Keys come only from the environment.
 ANTHROPIC_API_KEY = os.environ.get("ANTHROPIC_API_KEY", "")
 OPENAI_API_KEY = os.environ.get("OPENAI_API_KEY", "")
-SOCIALHUB_AI_TEXT_PROVIDER = os.environ.get("SOCIALHUB_AI_TEXT_PROVIDER", "fake")
-SOCIALHUB_AI_IMAGE_PROVIDER = os.environ.get("SOCIALHUB_AI_IMAGE_PROVIDER", "fake")
-SOCIALHUB_AI_TEXT_MODEL = os.environ.get("SOCIALHUB_AI_TEXT_MODEL", "claude-opus-5-5")
+OPENROUTER_API_KEY = os.environ.get("OPENROUTER_API_KEY", "").strip()
+SOCIALHUB_AI_TEXT_PROVIDER = os.environ.get("SOCIALHUB_AI_TEXT_PROVIDER", "openrouter")
+SOCIALHUB_AI_IMAGE_PROVIDER = os.environ.get("SOCIALHUB_AI_IMAGE_PROVIDER", "disabled")
+SOCIALHUB_AI_TEXT_MODEL = os.environ.get(
+    "SOCIALHUB_AI_TEXT_MODEL",
+    "openai/gpt-5.2" if SOCIALHUB_AI_TEXT_PROVIDER == "openrouter" else "claude-opus-5-5",
+).strip()
 SOCIALHUB_AI_TEXT_MODEL_OVERRIDES = json.loads(
     os.environ.get("SOCIALHUB_AI_TEXT_MODEL_OVERRIDES", "") or "{}"
 )
@@ -152,17 +156,17 @@ SOCIALHUB_APP_VERSION = os.environ.get("SOCIALHUB_APP_VERSION", "0.1.0")
 SOCIALHUB_ENVIRONMENT = os.environ.get("SOCIALHUB_ENVIRONMENT",
                                        "development" if DEBUG else "production")
 
-if SOCIALHUB_AI_TEXT_PROVIDER not in ("anthropic", "fake"):
-    raise ImproperlyConfigured("SOCIALHUB_AI_TEXT_PROVIDER must be `anthropic` or `fake`.")
-if SOCIALHUB_AI_IMAGE_PROVIDER not in ("openai", "fake"):
-    raise ImproperlyConfigured("SOCIALHUB_AI_IMAGE_PROVIDER must be `openai` or `fake`.")
+if SOCIALHUB_AI_TEXT_PROVIDER not in ("anthropic", "openrouter", "fake"):
+    raise ImproperlyConfigured("SOCIALHUB_AI_TEXT_PROVIDER must be anthropic, openrouter or fake.")
+if SOCIALHUB_AI_IMAGE_PROVIDER not in ("openai", "disabled", "fake"):
+    raise ImproperlyConfigured("SOCIALHUB_AI_IMAGE_PROVIDER must be openai, disabled or fake.")
 # Production startup rule (E11-S02 rule 9): no fake AI provider without DJANGO_DEBUG=true.
 # The SQLite test database (SOCIALHUB_DB_ENGINE=sqlite) is exempt so the suite runs anywhere.
 if not DEBUG and not SOCIALHUB_TEST_DATABASE and "fake" in (SOCIALHUB_AI_TEXT_PROVIDER,
                                                             SOCIALHUB_AI_IMAGE_PROVIDER):
     raise ImproperlyConfigured(
-        "The fake AI provider is for local development only; set SOCIALHUB_AI_TEXT_PROVIDER="
-        "anthropic and SOCIALHUB_AI_IMAGE_PROVIDER=openai when DJANGO_DEBUG=false."
+        "The fake AI provider is for local development only. Set a live text provider "
+        "and an image provider of openai or disabled when DJANGO_DEBUG=false."
     )
 
 REDIS_URL = os.environ.get("REDIS_URL", "redis://localhost:6379/0")
@@ -315,10 +319,12 @@ SOCIALHUB_PANEL_URL = (os.environ.get("SOCIALHUB_PANEL_URL", "").strip()
                        or "http://localhost:5173").rstrip("/")
 SOCIALHUB_IG_DEFAULT_PROVIDER = (
     os.environ.get("SOCIALHUB_IG_DEFAULT_PROVIDER", "").strip().lower()
-    or ("fake" if _IG_LOCAL else "manual")
+    or "manual"
 )
 SOCIALHUB_IG_ALLOWED_PROVIDERS = _ig_csv(
-    "SOCIALHUB_IG_ALLOWED_PROVIDERS", "fake,manual,graph_api" if _IG_LOCAL else "graph_api,manual")
+    "SOCIALHUB_IG_ALLOWED_PROVIDERS",
+    "manual" if SOCIALHUB_IG_DEFAULT_PROVIDER == "manual" else f"manual,{SOCIALHUB_IG_DEFAULT_PROVIDER}",
+)
 SOCIALHUB_IG_CAPABILITY_OVERRIDES = json.loads(
     os.environ.get("SOCIALHUB_IG_CAPABILITY_OVERRIDES", "") or "{}")
 
@@ -376,7 +382,15 @@ SOCIALHUB_RESEARCH_EVIDENCE_WEIGHTS = json.loads(
 )
 
 # --- E03-E06 --- content items, formats and briefs, scripts, assets and production ----------
-INSTALLED_APPS += ["apps.selection", "apps.content", "apps.production"]
+INSTALLED_APPS += [
+    "apps.selection", "apps.content", "apps.production", "apps.publishing", "apps.analytics",
+]
+CELERY_BEAT_SCHEDULE.update({
+    "feeds.sync_active_sources": {"task": "feeds.sync_active_sources", "schedule": crontab(minute=0)},
+    "core.prune_idempotency_keys": {
+        "task": "core.prune_idempotency_keys", "schedule": crontab(hour=3, minute=30),
+    },
+})
 
 SOCIALHUB_MAX_HASHTAGS = int(os.environ.get("SOCIALHUB_MAX_HASHTAGS", "5"))
 SOCIALHUB_PRODUCTION_AUTO_IMAGES = (

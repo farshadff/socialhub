@@ -184,8 +184,8 @@ def test_disconnect_wins_over_a_running_verify(django_capture_on_commit_callback
     account = aged(2, publishing_enabled=True)
     original = FakeProvider.verify
 
-    def verify_then_disconnect(self, token):
-        result = original(self, token)
+    def verify_then_disconnect(self, token, **kwargs):
+        result = original(self, token, **kwargs)
         services.disconnect(account)
         return result
 

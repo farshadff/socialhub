@@ -102,6 +102,7 @@ def test_system_status_block_hides_secrets(settings):
 
     settings.SOCIALHUB_META_APP_SECRET = "app-secret-value"
     settings.SOCIALHUB_META_APP_ID = "1234567890"
+    settings.SOCIALHUB_META_CONFIG_ID = "2345678901"
     settings.SOCIALHUB_IG_API_VERSION = ""
     settings.SOCIALHUB_IG_HTTP_PROXY = "http://user:pass@proxy:3128"
     block = instagram_status()

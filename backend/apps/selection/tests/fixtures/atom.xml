@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<feed xmlns="http://www.w3.org/2005/Atom">
+  <title>Product news</title>
+  <id>urn:uuid:feed</id>
+  <updated>2026-11-20T10:00:00Z</updated>
+  <entry>
+    <id>urn:uuid:entry-1</id>
+    <title>New showroom opens</title>
+    <link href="https://example.com/news/showroom"/>
+    <updated>2026-11-20T10:00:00Z</updated>
+    <content type="html">&lt;p&gt;Opening hours, address and the launch-day offer.&lt;/p&gt;</content>
+  </entry>
+</feed>

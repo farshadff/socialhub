@@ -36,7 +36,7 @@ def _mountable(app: str) -> bool:
         return False
 
 
-for _app in ("apps.planning", "apps.research"):
+for _app in ("apps.planning", "apps.research", "apps.selection"):
     if _mountable(_app):
         urlpatterns.append(path("api/v1/", include(f"{_app}.urls")))
 

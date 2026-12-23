@@ -69,6 +69,8 @@ export const getAiRun = (id: number) => api.get<AiRunDetail>(`/ai/runs/${id}/`);
 export const AI_PROVIDER_LABEL: Record<string, string> = {
   anthropic: 'Claude',
   openai: 'OpenAI',
+  openrouter: 'OpenRouter',
+  disabled: 'Disabled',
   fake: 'Fake (local testing)',
 };
 

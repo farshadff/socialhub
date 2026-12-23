@@ -11,6 +11,8 @@ class AIRun(models.Model):
     class Provider(models.TextChoices):
         ANTHROPIC = "anthropic"
         OPENAI = "openai"
+        OPENROUTER = "openrouter"
+        DISABLED = "disabled"
         FAKE = "fake"
 
     class Status(models.TextChoices):

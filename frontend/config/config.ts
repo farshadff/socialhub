@@ -193,11 +193,7 @@ export default defineConfig({
 
   tailwindcss: {},
 
-  mock: {
-    // Files in `mock/` stand in for endpoints whose backend has not landed (AGENTS.md).
-    include: ['src/pages/**/_mock.ts'],
-    exclude: ['mock/requestRecord.mock.js'],
-  },
+  mock: false,
   utoopack: {
     module: {
       rules: {

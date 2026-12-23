@@ -1,6 +1,6 @@
 # AI integration
 
-Two providers, one gateway. Claude does reasoning, writing, checking, vision and web search. OpenAI generates images. No other code in the project imports a provider SDK; everything goes through `apps.ai.gateway`.
+All model calls go through `apps.ai.gateway`. OpenRouter and Anthropic support text tasks and web search. OpenAI supplies optional image generation.
 
 ## 1. Keys and settings
 
@@ -8,11 +8,12 @@ Keys are supplied as environment variables and never stored in the database.
 
 | Setting | Purpose | Default |
 | --- | --- | --- |
+| `OPENROUTER_API_KEY` | OpenRouter inference and web search key | none |
 | `ANTHROPIC_API_KEY` | Claude API key | none |
 | `OPENAI_API_KEY` | OpenAI API key | none |
-| `SOCIALHUB_AI_TEXT_PROVIDER` | `anthropic` or `fake` | `fake` locally |
-| `SOCIALHUB_AI_IMAGE_PROVIDER` | `openai` or `fake` | `fake` locally |
-| `SOCIALHUB_AI_TEXT_MODEL` | Default Claude model for every task | `claude-opus-5-5` |
+| `SOCIALHUB_AI_TEXT_PROVIDER` | `openrouter`, `anthropic` or `fake` | `openrouter` in the example environment |
+| `SOCIALHUB_AI_IMAGE_PROVIDER` | `openai`, `disabled` or `fake` | `disabled` in the example environment |
+| `SOCIALHUB_AI_TEXT_MODEL` | Provider model ID | `openai/gpt-5.2` for OpenRouter, `claude-opus-5-5` for Anthropic |
 | `SOCIALHUB_AI_TEXT_MODEL_OVERRIDES` | JSON map of task key to model ID | `{}` |
 | `SOCIALHUB_AI_IMAGE_MODEL` | OpenAI image model ID | Set at deployment to OpenAI's current image model; confirm the ID in OpenAI's documentation when implementing |
 | `SOCIALHUB_AI_IMAGE_SIZES` | Provider size for each shape the gateway accepts | `{"square": "1024x1024", "portrait": "1024x1536", "landscape": "1536x1024"}` |
@@ -57,7 +58,13 @@ Errors are all `AIError` subclasses with `code`, `detail` and `retryable`. A job
 | `OutputInvalid` | `provider_error` | `invalid_output` (schema failure or truncated output) |
 | `CallLimitExceeded` | `provider_error` | `call_limit` |
 
-## 3. How Claude is called
+## 3. Text adapters
+
+OpenRouter uses [Chat Completions structured outputs](https://openrouter.ai/docs/guides/features/structured-outputs). Choose a model and endpoint that support structured outputs, reasoning effort, and tool use. The gateway validates each structured response against the task schema before storing it. The provider's reported cost is recorded when present.
+
+Web research uses the [OpenRouter web search server tool](https://openrouter.ai/docs/guides/features/server-tools/web-search), with Exa and bounds on search calls and results. Only provider citation URLs are eligible for signal extraction. The same OpenRouter key pays for the model and search usage.
+
+### Direct Anthropic
 
 These rules come from the current Claude API and are built into the Anthropic adapter. Follow the official `anthropic` Python SDK documentation for exact signatures; do not guess them.
 
