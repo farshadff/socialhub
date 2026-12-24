@@ -1,10 +1,10 @@
-"""Serve feeds from fixtures through httpx2.MockTransport with stubbed DNS (no network)."""
+"""Serve feeds from fixtures through httpx.MockTransport with stubbed DNS (no network)."""
 
 from contextlib import ExitStack
 from pathlib import Path
 from unittest import mock
 
-import httpx2 as httpx
+import httpx
 
 from apps.selection.readers.base import use_transport
 

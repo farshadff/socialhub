@@ -2,7 +2,7 @@ import json
 from datetime import UTC, datetime, timedelta
 from unittest import mock
 
-import httpx2 as httpx
+import httpx
 from django.test import TestCase, override_settings
 from rest_framework.test import APITestCase
 

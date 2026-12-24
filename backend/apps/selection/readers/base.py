@@ -19,7 +19,7 @@ MAX_ITEMS = 200
 # Connection failures that E02's safe_fetch reports as "timeout"; feeds record them as
 # `fetch_failed` and keep `timeout` for real timeouts (rule 9).
 
-# Tests set this to an httpx2.MockTransport (see `use_transport`).
+# Tests set this to an httpx.MockTransport (see `use_transport`).
 _transport = None
 
 

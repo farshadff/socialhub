@@ -11,7 +11,7 @@ from collections.abc import Callable
 from dataclasses import dataclass, field
 from urllib.parse import urljoin, urlsplit
 
-import httpx2 as httpx
+import httpx
 from django.conf import settings
 
 DEFAULT_TIMEOUT = 10.0

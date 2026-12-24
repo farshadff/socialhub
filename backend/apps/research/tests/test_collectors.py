@@ -2,7 +2,7 @@ from types import SimpleNamespace
 import hashlib
 from unittest import mock
 
-import httpx2 as httpx
+import httpx
 from django.test import TestCase
 
 from apps.ai.providers.fake import fake_text

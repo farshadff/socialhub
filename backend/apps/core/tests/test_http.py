@@ -1,6 +1,6 @@
 from functools import partial
 
-import httpx2 as httpx
+import httpx
 from django.test import SimpleTestCase, override_settings
 
 from apps.core.http import FetchError, FetchTimeout, safe_fetch

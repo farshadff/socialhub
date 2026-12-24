@@ -1,4 +1,4 @@
-import httpx2 as httpx
+import httpx
 from django.test import SimpleTestCase, override_settings
 
 from apps.core.http import BlockedURL, FetchHTTPError, FetchTimeout, safe_fetch
