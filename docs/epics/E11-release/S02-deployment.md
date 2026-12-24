@@ -75,7 +75,7 @@ The repository has a development `compose.yaml`: Django's `runserver`, the Vite 
 ### Django in production
 
 8. With `DJANGO_DEBUG=false` the settings enable: `SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")`, `SESSION_COOKIE_SECURE`, `CSRF_COOKIE_SECURE`, `SECURE_HSTS_SECONDS = 31536000`, `SECURE_CONTENT_TYPE_NOSNIFF`, `SESSION_COOKIE_SAMESITE = "Lax"`, and JSON log formatting.
-9. Startup fails with a clear message (`ImproperlyConfigured`) when `DJANGO_DEBUG=false` and any of these is true: `DJANGO_SECRET_KEY` is missing or equals the local example value; `DJANGO_ALLOWED_HOSTS` contains `*` or is empty; an AI provider is set to `fake`; `SOCIALHUB_TESTING_HOOKS` is true; `SOCIALHUB_MEDIA_BACKEND` is not `s3` (E00-S06 rule 26); `SOCIALHUB_S3_ENDPOINT_URL` is set and is not an `https://` URL, because the HTTPS panel cannot load media over plain HTTP (rule 4a).
+9. Startup fails with a clear message (`ImproperlyConfigured`) when `DJANGO_DEBUG=false` and any of these is true: `DJANGO_SECRET_KEY` is missing or equals the local example value; `DJANGO_ALLOWED_HOSTS` contains `*` or is empty; an AI provider is set to `fake`; `SOCIALHUB_TESTING_HOOKS` is true; `SOCIALHUB_MEDIA_BACKEND` is not `s3`, unless temporary local fallback is enabled and all required S3 values are empty (E00-S06 rule 26); `SOCIALHUB_S3_ENDPOINT_URL` is set and is not an `https://` URL, because the HTTPS panel cannot load media over plain HTTP (rule 4a).
 10. `python manage.py check --deploy` must pass with no warnings in the production configuration; the deploy script runs it.
 11. The Django admin stays at `/admin/` for creating users. nginx can restrict it to listed IP addresses through an optional include file.
 
@@ -107,7 +107,7 @@ The repository has a development `compose.yaml`: Django's `runserver`, the Vite 
 | `SOCIALHUB_AI_TEXT_MODEL`, `SOCIALHUB_AI_IMAGE_MODEL` | yes | OpenRouter model IDs |
 | `SOCIALHUB_AI_TEXT_PROVIDER`, `SOCIALHUB_AI_IMAGE_PROVIDER` | | `openrouter` |
 | `SOCIALHUB_AI_TEXT_MODEL`, `SOCIALHUB_AI_TEXT_MODEL_OVERRIDES`, `SOCIALHUB_AI_IMAGE_MODEL`, `SOCIALHUB_AI_PRICES`, `SOCIALHUB_AI_TIMEOUT_SECONDS`, `SOCIALHUB_AI_MAX_CALLS_PER_JOB` | | See [AI-INTEGRATION.md](../../AI-INTEGRATION.md) |
-| `SOCIALHUB_MEDIA_BACKEND` | | `s3` (startup refuses anything else in production, rule 9) |
+| `SOCIALHUB_MEDIA_BACKEND`, `SOCIALHUB_MEDIA_ALLOW_LOCAL_FALLBACK` | | `s3`, `false`; set fallback to `true` for temporary MVP testing without S3. Local media URLs are public to anyone with the link. |
 | `SOCIALHUB_S3_ENDPOINT_URL`, `SOCIALHUB_S3_REGION`, `SOCIALHUB_S3_BUCKET`, `SOCIALHUB_S3_ACCESS_KEY_ID`, `SOCIALHUB_S3_SECRET_ACCESS_KEY`, `SOCIALHUB_S3_ADDRESSING_STYLE`, `SOCIALHUB_MEDIA_URL_TTL_SECONDS` | keys | Private media bucket (names to match E00-S06). The endpoint must be an `https://` URL reachable from the VM and from operators' browsers (rule 4a) |
 | `SOCIALHUB_TESTING_HOOKS` | | Must be `false` (startup refuses `true` in production, rule 9) |
 | All other `SOCIALHUB_*` tuning settings | | Every setting listed in [ARCHITECTURE.md](../../ARCHITECTURE.md) and [AI-INTEGRATION.md](../../AI-INTEGRATION.md) appears in `deploy/env.prod.example` with its default, commented out unless production needs a different value (for example `SOCIALHUB_MANUAL_POST_OVERDUE_MINUTES`, default 120, or `SOCIALHUB_METRICS_ENTRY_GRACE_DAYS`, default 3) |
@@ -215,7 +215,7 @@ No new pages. The panel must build and run in production form:
 12. Given `SENTRY_DSN` is empty, when the stack runs, then no error-tracker client is initialised; given it is set, then an unhandled exception in a worker task appears in the tracker with the release and `job_id`.
 13. Given container logs have grown past 20 MB for a service, when Docker rotates them, then at most five files per service exist.
 14. Given the API is restarting, when the panel makes a `GET` request and receives a 502 from nginx, then the user sees the restart message, not a parsing error.
-15. Given `DJANGO_DEBUG=false` and `SOCIALHUB_MEDIA_BACKEND=local`, or an `http://` `SOCIALHUB_S3_ENDPOINT_URL`, when the backend starts, then it exits with a message naming the setting.
+15. Given `DJANGO_DEBUG=false` and `SOCIALHUB_MEDIA_BACKEND=local` without the fallback flag, or an `http://` `SOCIALHUB_S3_ENDPOINT_URL`, when the backend starts, then it exits with a message naming the setting; given the fallback flag and no S3 credentials, it starts with local media shared across app containers and served at `/media/`.
 16. Given the production stack and a scheduled publication, when an operator downloads its posting pack from their own machine, then the final asset downloads over HTTPS with a valid certificate under its posting-pack file name; when the same object is requested without the signature, it is refused.
 
 ## Subtasks

@@ -16,6 +16,6 @@ def public_url(asset) -> str:
     url = media_url(file, ttl=settings.SOCIALHUB_IG_MEDIA_URL_TTL_SECONDS)
     if not url or not url.startswith("https://"):
         raise ImproperlyConfigured(
-            "Instagram needs media at a public https:// URL; use SOCIALHUB_MEDIA_BACKEND=s3 "
-            "with a bucket reachable from the internet.")
+            "Instagram needs media at a public https:// URL; configure S3 or enable the "
+            "temporary local media fallback behind the public HTTPS domain.")
     return url

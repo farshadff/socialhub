@@ -13,9 +13,11 @@ editor .env.prod
 
 Fill in `SOCIALHUB_DOMAIN`, `SOCIALHUB_TLS_EMAIL`, the private S3 bucket and its credentials, `OPENROUTER_API_KEY`, and the text and image model IDs. Caddy issues and renews the certificate using public DNS. The bucket must be reachable over HTTPS from the host and from operators' browsers. Allow `GET` and `HEAD` from the panel origin in the bucket CORS settings. Keep `.env.prod` private and retain its credentials in your password manager.
 
+For temporary MVP testing without S3, set `SOCIALHUB_MEDIA_ALLOW_LOCAL_FALLBACK=true` in `.env.prod`. When all three S3 values (`SOCIALHUB_S3_BUCKET`, `SOCIALHUB_S3_ACCESS_KEY_ID`, and `SOCIALHUB_S3_SECRET_ACCESS_KEY`) are empty, the app uses a persistent Docker media volume shared by the API and workers, and Caddy serves files from `/media/`. These URLs are public to anyone who has the link, so use this mode only with test content. Files written locally are not copied to S3 automatically when you later configure a bucket.
+
 The script builds local release images, backs up PostgreSQL before migration, collects Django static files, and starts the API, workers, and web server. It checks Django's production settings before activating a candidate. The HTTPS check verifies the target release, same-origin API readiness, secure CSRF cookies, SPA routing, compression, cache headers, and API 404s. The first build downloads Chromium, FFmpeg, and the dependency locks. Subsequent builds reuse Docker's cached layers.
 
-Caddy serves the static Umi build with Brotli or gzip and caches fingerprinted JS and CSS for one year. HTML revalidates on reload. Gunicorn serves Django, and only Caddy publishes host ports. Postgres, persistent Redis, Caddy's certificate store, and the scheduler state use named volumes. The render worker runs one task at a time with bounded CPU and memory.
+Caddy serves the static Umi build with Brotli or gzip and caches fingerprinted JS and CSS for one year. HTML revalidates on reload. Gunicorn serves Django, and only Caddy publishes host ports. Postgres, media, persistent Redis, Caddy's certificate store, and scheduler state use named volumes. The render worker runs one task at a time with bounded CPU and memory.
 
 ## Move existing data
 

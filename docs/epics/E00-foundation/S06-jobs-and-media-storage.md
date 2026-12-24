@@ -151,10 +151,10 @@ The scaffold's provider and publisher guard in `backend/config/settings.py` is r
 
     | Value | Storage | Use |
     | --- | --- | --- |
-    | `local` (default) | `FileSystemStorage` at `MEDIA_ROOT` (the `media_data` volume) | Local development and automated tests. Files are served by Django at `/media/` only when `DEBUG` is true. |
+    | `local` (default) | `FileSystemStorage` at `MEDIA_ROOT` | Local development and automated tests. In the production Compose stack, the temporary MVP fallback uses a shared persistent volume and Caddy serves `/media/`. |
     | `s3` | `storages.backends.s3.S3Storage` from `django-storages` (pinned in `requirements.lock`) | Every hosted environment. Works with AWS S3, MinIO, Cloudflare R2 and other S3-compatible services. The bucket stays private; the API and workers reach it with the access key, and operators' browsers load files through presigned URLs, so its endpoint must be reachable from where operators work. |
 
-    Startup fails with a clear message when `DEBUG` is false and the backend is `local`, because local media has no access control.
+    Production normally uses `s3`. `SOCIALHUB_MEDIA_ALLOW_LOCAL_FALLBACK=true` permits local storage when all three required S3 values are empty. This mode is for temporary MVP testing: media URLs are public to anyone with the link, and files are not copied to S3 later. Partial S3 configuration still fails with a clear message. Without the flag, `local` is refused when `DEBUG` is false.
 27. Settings for `s3`:
 
     | Setting | Required | Default | Notes |
@@ -166,7 +166,7 @@ The scaffold's provider and publisher guard in `backend/config/settings.py` is r
     | `SOCIALHUB_S3_ADDRESSING_STYLE` | No | `path` | `path` suits MinIO; `virtual` suits AWS |
     | `SOCIALHUB_S3_PUBLIC_BASE_URL` | No | empty | When set (public bucket or CDN), URLs are `{base}/{key}` and are not signed |
 
-    Objects are written private (no public ACL), with the file's MIME type as `Content-Type`. Startup fails when a required setting is missing.
+    Objects are written private (no public ACL), with the file's MIME type as `Content-Type`. Startup fails when a required setting is missing, unless all three required S3 values are empty and the local fallback flag is enabled.
 28. Shared settings: `SOCIALHUB_MEDIA_URL_TTL_SECONDS` (default 21,600, six hours, long enough for a working session without reloads), `SOCIALHUB_MEDIA_BASE_URL` for `local` (default `http://localhost:8000/media/`), `SOCIALHUB_WORK_DIR` for worker scratch space (default the system temporary directory).
 29. Storage keys are built only by helpers in `apps/core/storage.py`, never by string formatting in other apps:
 
@@ -511,7 +511,7 @@ States: skeleton while loading; `PageError` on failure; operators never see the 
 11. Given an operator and a system job created by an admin, when the operator requests `GET /jobs/{id}/`, then the response is `404 not_found`.
 12. Given an operator, when they call `GET /jobs/` without `account`, then they get `400 validation_error` on `account`; given an admin, then they get jobs across accounts.
 13. Given `SOCIALHUB_MEDIA_BACKEND=s3` with a private bucket, when a serializer renders an asset URL, then it is a presigned URL that expires after `SOCIALHUB_MEDIA_URL_TTL_SECONDS`; with `SOCIALHUB_S3_PUBLIC_BASE_URL` set, it is `{base}/{key}` without a signature.
-14. Given `DEBUG=false` and `SOCIALHUB_MEDIA_BACKEND=local`, when the backend starts, then it exits with a message naming the setting; given `s3` without `SOCIALHUB_S3_BUCKET`, it also exits naming the missing setting.
+14. Given `DEBUG=false` and `SOCIALHUB_MEDIA_BACKEND=local` without the fallback flag, when the backend starts, then it exits with a message naming the setting; given `s3` with partial S3 configuration, it exits naming the missing setting; given `s3` with all S3 values empty and `SOCIALHUB_MEDIA_ALLOW_LOCAL_FALLBACK=true`, it starts with shared local media storage and logs that media URLs are public.
 15. Given a file named `عکس.PNG` whose bytes are a PNG, when `asset_key` builds its key for asset 418 in November 2026 on account 3, then the key is `accounts/3/2026/11/418-file.png`.
 16. Given an upload named `photo.jpg` whose bytes are a PNG, when it is validated with the `IMAGE` profile, then the API returns `400 unsupported_media` with reason `extension_mismatch`; given a 600 MB MP4 with the `VIDEO` profile, then `413 payload_too_large` is returned before the file is read.
 17. Given an `s3` file and its SHA-256, when a worker uses `local_copy`, then it receives a local path to an identical file and the temporary directory is gone after the block, also when the block raises.

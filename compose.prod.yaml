@@ -18,6 +18,7 @@ x-app: &app
     DJANGO_CSRF_TRUSTED_ORIGINS: "https://${SOCIALHUB_DOMAIN}"
     SOCIALHUB_ENVIRONMENT: production
     SOCIALHUB_APP_VERSION: "${SOCIALHUB_RELEASE}"
+    SOCIALHUB_MEDIA_BASE_URL: "https://${SOCIALHUB_DOMAIN}/media"
     SOCIALHUB_DB_ENGINE: postgresql
     SOCIALHUB_CACHE: redis
     POSTGRES_HOST: postgres
@@ -26,6 +27,8 @@ x-app: &app
     CELERY_BROKER_URL: redis://redis:6379/1
     CELERY_TASK_ALWAYS_EAGER: "false"
   init: true
+  volumes:
+    - media:/app/media
   depends_on:
     postgres:
       condition: service_healthy
@@ -122,6 +125,7 @@ services:
     command: ["celery", "-A", "config", "beat", "--loglevel=INFO", "--schedule=/app/beat/celerybeat-schedule"]
     volumes:
       - beat:/app/beat
+      - media:/app/media
 
   web:
     <<: *runtime
@@ -143,6 +147,7 @@ services:
       - caddy_data:/data
       - caddy_config:/config
       - django_static:/srv/django-static:ro
+      - media:/srv/media:ro
     depends_on:
       backend:
         condition: service_healthy
@@ -155,3 +160,5 @@ volumes:
   caddy_config:
   django_static:
     name: "${COMPOSE_PROJECT_NAME:-socialhub-prod}_static_${SOCIALHUB_RELEASE}"
+  media:
+    name: "${COMPOSE_PROJECT_NAME:-socialhub-prod}_media"

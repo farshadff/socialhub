@@ -33,6 +33,12 @@
 		file_server
 	}
 
+	handle_path /media/* {
+		root * /srv/media
+		header Cache-Control "private, no-store"
+		file_server
+	}
+
 	handle {
 		route {
 			root * /srv/panel
