@@ -32,7 +32,14 @@ def _safe_label(value: object, *, limit: int = 100) -> str:
 
 def _error_class(error: dict) -> str:
     """Classify the failure without logging provider text that might echo user input."""
-    description = " ".join(str(error.get(key) or "") for key in ("type", "message")).lower()
+    parts = [error.get("type"), error.get("message")]
+    metadata = error.get("metadata")
+    if isinstance(metadata, dict):
+        parts.extend(metadata.get(key) for key in ("type", "message", "raw"))
+        raw_error = metadata.get("error")
+        if isinstance(raw_error, dict):
+            parts.extend(raw_error.get(key) for key in ("type", "message"))
+    description = " ".join(str(part or "") for part in parts).lower()
     if "schema" in description or "response_format" in description:
         return "structured_output"
     if "tool" in description or "web_search" in description:
@@ -52,15 +59,51 @@ def _error_class(error: dict) -> str:
     return "provider_error"
 
 
+def _strict_schema(schema: dict) -> dict:
+    """Adapt a Pydantic schema to the strict subset used by OpenRouter providers."""
+    def normalize(value):
+        if isinstance(value, dict):
+            value.pop("default", None)
+            properties = value.get("properties")
+            if isinstance(properties, dict):
+                value["additionalProperties"] = False
+                # Strict structured output requires every property to be present. Nullable
+                # fields keep their null branch in Pydantic's schema, so this also handles
+                # optional fields whose default is None.
+                value["required"] = list(properties)
+            for child in value.values():
+                normalize(child)
+        elif isinstance(value, list):
+            for child in value:
+                normalize(child)
+
+    normalize(schema)
+    return schema
+
+
+def _nested_error(error: dict) -> dict:
+    metadata = error.get("metadata")
+    if not isinstance(metadata, dict):
+        return {}
+    for key in ("error", "raw"):
+        nested = metadata.get(key)
+        if isinstance(nested, dict):
+            return nested
+    return {}
+
+
 def _log_provider_error(request: TextRequest, status: int, error: object,
                         request_id: object = None) -> None:
     details = error if isinstance(error, dict) else {}
+    nested = _nested_error(details)
+    error_code = details.get("code") or nested.get("code")
+    error_type = details.get("type") or nested.get("type")
     logger.warning(
         "openrouter_http_error task=%s model=%s status=%s request_id=%s "
         "error_code=%s error_type=%s error_class=%s",
         _safe_label(request.task), _safe_label(request.model), status,
-        _safe_label(request_id), _safe_label(details.get("code")),
-        _safe_label(details.get("type")), _error_class(details),
+        _safe_label(request_id), _safe_label(error_code), _safe_label(error_type),
+        _error_class(details),
     )
 
 
@@ -97,7 +140,8 @@ def build_params(request: TextRequest) -> dict:
             "type": "json_schema",
             "json_schema": {
                 "name": request.schema.__name__,
-                "schema": request.schema.model_json_schema(),
+                "strict": True,
+                "schema": _strict_schema(request.schema.model_json_schema()),
             },
         }
     if request.web_search is not None:

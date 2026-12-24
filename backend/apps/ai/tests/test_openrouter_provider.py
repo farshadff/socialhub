@@ -44,7 +44,12 @@ def test_gateway_validates_and_records_openrouter_output(provider, monkeypatch):
     assert post.call_args.kwargs["headers"]["Authorization"] == "Bearer test-key"
     body = post.call_args.kwargs["json"]
     assert body["provider"] == {"require_parameters": True}
-    assert body["response_format"]["json_schema"]["schema"] == Analysis.model_json_schema()
+    json_schema = body["response_format"]["json_schema"]
+    assert json_schema["strict"] is True
+    assert json_schema["schema"] == openrouter_provider._strict_schema(
+        Analysis.model_json_schema()
+    )
+    assert json_schema["schema"]["additionalProperties"] is False
     assert "tools" not in body
     run = AIRun.objects.get(pk=result.ai_run_id)
     assert run.provider == "openrouter"
