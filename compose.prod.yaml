@@ -80,6 +80,7 @@ services:
       - "--access-logformat=%(m)s %(U)s %(s)s %(D)sus %({x-request-id}o)s"
     stop_grace_period: 45s
     volumes:
+      - media:/app/media
       - django_static:/app/staticfiles
     healthcheck:
       test:
