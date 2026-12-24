@@ -103,7 +103,7 @@ Every post is a two- or three-step container flow. All calls go to `https://grap
 
 Rules that follow from this flow (E08-S03 and E08-S04 own the details):
 
-- **Media must be at a public URL.** The publisher creates a signed HTTPS URL for the final asset (and the reel cover) valid for `SOCIALHUB_IG_MEDIA_URL_TTL_SECONDS` (default 7,200) when S3 is configured. Hosted environments normally use the `s3` storage backend with a bucket reachable from the internet. For temporary MVP testing, the local media fallback serves public HTTPS URLs through Caddy; anyone with a media link can access that file. Local development uses the `fake` provider.
+- **Media must be at a public HTTPS URL.** The publisher creates a signed URL for the final asset (and the reel cover) valid for `SOCIALHUB_IG_MEDIA_URL_TTL_SECONDS` (default 7,200) when S3 is configured. Hosted environments normally use the `s3` storage backend with a bucket reachable from the internet. For temporary MVP testing, the local media fallback serves public links through Caddy; anyone with a media link can access that file. Instagram publishing requires `SOCIALHUB_SCHEME=https`; the HTTP IP demo is for panel testing. Local development uses the `fake` provider.
 - **Images must be JPEG** **(confirm in setup)**. The renderer exports final images as JPEG.
 - **Video**: MP4 or MOV, H.264 video, AAC audio, `moov` atom at the start. The exact limits for Reels and Story videos (duration, size, frame rate) are recorded by the spike and stored in the format registry (E04-S01).
 - **The container ID is the idempotency key.** The publisher stores `remote_container_id` in its own transaction before waiting or publishing. A retry never creates a second container while the first is `FINISHED` or `IN_PROGRESS`.

@@ -74,8 +74,8 @@ The repository has a development `compose.yaml`: Django's `runserver`, the Vite 
 
 ### Django in production
 
-8. With `DJANGO_DEBUG=false` the settings enable: `SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")`, `SESSION_COOKIE_SECURE`, `CSRF_COOKIE_SECURE`, `SECURE_HSTS_SECONDS = 31536000`, `SECURE_CONTENT_TYPE_NOSNIFF`, `SESSION_COOKIE_SAMESITE = "Lax"`, and JSON log formatting.
-9. Startup fails with a clear message (`ImproperlyConfigured`) when `DJANGO_DEBUG=false` and any of these is true: `DJANGO_SECRET_KEY` is missing or equals the local example value; `DJANGO_ALLOWED_HOSTS` contains `*` or is empty; an AI provider is set to `fake`; `SOCIALHUB_TESTING_HOOKS` is true; `SOCIALHUB_MEDIA_BACKEND` is not `s3`, unless temporary local fallback is enabled and all required S3 values are empty (E00-S06 rule 26); `SOCIALHUB_S3_ENDPOINT_URL` is set and is not an `https://` URL, because the HTTPS panel cannot load media over plain HTTP (rule 4a).
+8. With `DJANGO_DEBUG=false` and `SOCIALHUB_SCHEME=https`, settings enable `SECURE_SSL_REDIRECT`, secure session and CSRF cookies, HSTS for one year, `SECURE_CONTENT_TYPE_NOSNIFF`, `SESSION_COOKIE_SAMESITE = "Lax"`, and JSON log formatting. `SOCIALHUB_SCHEME=http` is a temporary IP-demo mode: redirects and HSTS are off, cookies are not marked secure, and Django suppresses the matching deploy warnings.
+9. Startup fails with a clear message (`ImproperlyConfigured`) when `DJANGO_DEBUG=false` and any of these is true: `DJANGO_SECRET_KEY` is missing or equals the local example value; `DJANGO_ALLOWED_HOSTS` contains `*` or is empty; an AI provider is set to `fake`; `SOCIALHUB_TESTING_HOOKS` is true; `SOCIALHUB_MEDIA_BACKEND` is not `s3`, unless temporary local fallback is enabled and all required S3 values are empty (E00-S06 rule 26); `SOCIALHUB_SCHEME` is not `http` or `https`; `SOCIALHUB_S3_ENDPOINT_URL` is set and is not an `https://` URL, because the HTTPS panel cannot load media over plain HTTP (rule 4a).
 10. `python manage.py check --deploy` must pass with no warnings in the production configuration; the deploy script runs it.
 11. The Django admin stays at `/admin/` for creating users. nginx can restrict it to listed IP addresses through an optional include file.
 
@@ -97,10 +97,10 @@ The repository has a development `compose.yaml`: Django's `runserver`, the Vite 
 
 | Variable | Secret | Purpose |
 | --- | --- | --- |
-| `SOCIALHUB_DOMAIN` | | Public host name, used by nginx and certbot |
+| `SOCIALHUB_DOMAIN`, `SOCIALHUB_SCHEME` | | Public host name or server IP; `https` by default, `http` for a temporary IP demo |
 | `DJANGO_SECRET_KEY` | yes | Django signing key |
 | `DJANGO_DEBUG` | | `false` |
-| `DJANGO_ALLOWED_HOSTS`, `DJANGO_CSRF_TRUSTED_ORIGINS` | | The domain, and `https://` + the domain |
+| `DJANGO_ALLOWED_HOSTS`, `DJANGO_CSRF_TRUSTED_ORIGINS` | | The host, and the configured scheme + host |
 | `POSTGRES_DB`, `POSTGRES_USER`, `POSTGRES_PASSWORD`, `POSTGRES_HOST`, `POSTGRES_PORT` | password | Database |
 | `REDIS_URL`, `CELERY_BROKER_URL` | | Redis databases 0 and 1 |
 | `OPENROUTER_API_KEY` | yes | Text, web search and image generation |

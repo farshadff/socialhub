@@ -11,7 +11,7 @@ Usage: ./deploy.sh [up|init|status|backup|rollback|restore FILE|createsuperuser]
 
 init             Create a private .env.prod with generated credentials.
 up (default)     Build and deploy this checkout.
-status           Show containers and verify the HTTPS frontend and API.
+status           Show containers and verify the configured HTTP or HTTPS frontend and API.
 backup           Dump PostgreSQL; also copy it to BACKUP_RCLONE_REMOTE if set.
 rollback         Activate the previous local release without reversing migrations.
 restore FILE     Restore a custom-format dump into a fresh, empty production database.
@@ -77,20 +77,25 @@ dc() {
 
 dc config -q
 domain=$(dc config --format json | python3 -c 'import json, sys; print(json.load(sys.stdin)["services"]["web"]["environment"]["SOCIALHUB_DOMAIN"])')
+scheme=$(dc config --format json | python3 -c 'import json, sys; print(json.load(sys.stdin)["services"]["web"]["environment"]["SOCIALHUB_SCHEME"])')
 [[ $domain =~ ^[A-Za-z0-9]([A-Za-z0-9.-]*[A-Za-z0-9])?$ && $domain != socialhub.example.com ]] ||
-    die 'Set SOCIALHUB_DOMAIN to a DNS hostname in .env.prod.'
+    die 'Set SOCIALHUB_DOMAIN to an IP address or DNS hostname in .env.prod.'
+[[ $scheme == http || $scheme == https ]] || die 'Set SOCIALHUB_SCHEME to http or https in .env.prod.'
 
 request() {
-    local insecure=()
-    # Caddy uses its local CA for IP addresses; this probe only connects to loopback.
-    if [[ $domain =~ ^[0-9]{1,3}(\.[0-9]{1,3}){3}$ ]]; then
+    local insecure=() port=80
+    if [[ $scheme == https ]]; then
+        port=443
+    fi
+    # Caddy uses its local CA for HTTPS on IP addresses; this probe only connects to loopback.
+    if [[ $scheme == https && $domain =~ ^[0-9]{1,3}(\.[0-9]{1,3}){3}$ ]]; then
         insecure=(--insecure)
     fi
-    curl "${insecure[@]}" --noproxy '*' --resolve "$domain:443:127.0.0.1" --connect-timeout 4 --max-time 10 "$@"
+    curl "${insecure[@]}" --noproxy '*' --resolve "$domain:$port:127.0.0.1" --connect-timeout 4 --max-time 10 "$@"
 }
 
 smoke() {
-    local origin="https://$domain" attempt html asset headers code
+    local origin="$scheme://$domain" attempt html asset headers code
     for ((attempt=0; attempt<36; attempt++)); do
         if request -fsS "$origin/api/v1/health/ready/" 2>/dev/null |
             python3 -c 'import json,sys
@@ -103,7 +108,7 @@ except ValueError:
         sleep 5
     done
     if (( attempt == 36 )); then
-        printf '%s\n' "HTTPS readiness timed out for $origin. Check DNS, ports, and Caddy logs." >&2
+        printf '%s\n' "$scheme readiness timed out for $origin. Check DNS, ports, and Caddy logs." >&2
         return 1
     fi
 
@@ -129,7 +134,11 @@ print(match[1])') || return
     }
 
     headers=$(request -fsS -D - -o /dev/null "$origin/api/v1/auth/csrf/") || return
-    grep -qiE '^set-cookie: csrftoken=.*; Secure' <<< "$headers" || return
+    if [[ $scheme == https ]]; then
+        grep -qiE '^set-cookie: csrftoken=.*; Secure' <<< "$headers" || return
+    else
+        grep -qiE '^set-cookie: csrftoken=' <<< "$headers" || return
+    fi
     code=$(request -sS -o /dev/null -w '%{http_code}' "$origin/api/v1/__deployment_probe__/") || return
     [[ $code == 404 ]]
 }
@@ -167,7 +176,7 @@ activate() {
 record_release() {
     printf '%s\n%s\n' "$1" "$2" > "$state_dir/.releases"
     mv -- "$state_dir/.releases" "$state_dir/releases"
-    printf 'Release %s is healthy at https://%s\n' "$1" "$domain"
+    printf 'Release %s is healthy at %s://%s\n' "$1" "$scheme" "$domain"
 }
 
 case "$action" in
@@ -185,7 +194,7 @@ case "$action" in
         if activate "$candidate"; then
             record_release "$candidate" "$active"
         else
-            printf '%s\n' 'Candidate failed readiness or HTTPS checks.' >&2
+            printf '%s\n' 'Candidate failed readiness or frontend/API checks.' >&2
             dc ps >&2 || true
             if [[ -n $active ]] && activate "$active"; then
                 printf 'Restored running release %s.\n' "$active" >&2
@@ -200,7 +209,7 @@ case "$action" in
             record_release "$previous" "$active"
         else
             activate "$active" || true
-            die 'Rollback did not pass the HTTPS checks.'
+            die 'Rollback did not pass the frontend/API checks.'
         fi ;;
     status)
         dc ps

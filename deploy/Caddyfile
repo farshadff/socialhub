@@ -2,14 +2,15 @@
 	email {$SOCIALHUB_TLS_EMAIL}
 }
 
-{$SOCIALHUB_DOMAIN} {
+{$SOCIALHUB_SCHEME}://{$SOCIALHUB_DOMAIN} {
 	header {
 		X-Content-Type-Options nosniff
 		X-Frame-Options DENY
 		Referrer-Policy same-origin
-		Strict-Transport-Security "max-age=31536000"
 		X-SocialHub-Release {$SOCIALHUB_RELEASE}
 	}
+	@https protocol https
+	header @https Strict-Transport-Security "max-age=31536000"
 
 	@backend path /api /api/* /admin /admin/*
 	handle @backend {

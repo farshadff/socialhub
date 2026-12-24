@@ -16,6 +16,9 @@ if not SECRET_KEY:
     raise ImproperlyConfigured("DJANGO_SECRET_KEY must be set; copy .env.example for local development.")
 
 DEBUG = os.environ.get("DJANGO_DEBUG", "false").lower() == "true"
+SOCIALHUB_SCHEME = os.environ.get("SOCIALHUB_SCHEME", "https").strip().lower()
+if SOCIALHUB_SCHEME not in ("http", "https"):
+    raise ImproperlyConfigured("SOCIALHUB_SCHEME must be http or https.")
 ALLOWED_HOSTS = [host.strip() for host in os.environ.get("DJANGO_ALLOWED_HOSTS", "localhost").split(",") if host.strip()]
 CSRF_TRUSTED_ORIGINS = [
     origin.strip()
@@ -88,10 +91,16 @@ if PRODUCTION:
 
     # The API only accepts network traffic through the proxy, which sets this header.
     SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
-    SECURE_SSL_REDIRECT = True
-    SECURE_HSTS_SECONDS = 31536000
+    SECURE_SSL_REDIRECT = SOCIALHUB_SCHEME == "https"
+    SECURE_HSTS_SECONDS = 31536000 if SOCIALHUB_SCHEME == "https" else 0
     # HSTS applies to this site. Preloading and subdomain policy require control of the entire domain.
     SILENCED_SYSTEM_CHECKS = ["security.W005", "security.W021"]
+    if SOCIALHUB_SCHEME == "http":
+        # These protections require HTTPS; HTTP is an explicit temporary demo mode.
+        SILENCED_SYSTEM_CHECKS += [
+            "security.W004", "security.W008", "security.W010", "security.W011",
+            "security.W012", "security.W016",
+        ]
 
 if SOCIALHUB_TEST_DATABASE:
     DATABASES = {
@@ -236,8 +245,8 @@ SESSION_COOKIE_AGE = 1209600
 SESSION_SAVE_EVERY_REQUEST = True
 SESSION_COOKIE_HTTPONLY = True
 SESSION_COOKIE_SAMESITE = "Lax"
-SESSION_COOKIE_SECURE = not DEBUG
-CSRF_COOKIE_SECURE = not DEBUG
+SESSION_COOKIE_SECURE = not DEBUG and SOCIALHUB_SCHEME == "https"
+CSRF_COOKIE_SECURE = not DEBUG and SOCIALHUB_SCHEME == "https"
 CSRF_COOKIE_HTTPONLY = False
 
 REST_FRAMEWORK = {
