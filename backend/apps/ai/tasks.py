@@ -65,7 +65,7 @@ TASKS.update({
 TASKS.update({
     "research.web_search": TaskSpec(provider="text", effort="medium"),
     "research.extract_signals": TaskSpec(provider="text", effort="low"),
-    "research.synthesize_topics": TaskSpec(provider="text", effort="high", max_tokens=32000,
+    "research.synthesize_topics": TaskSpec(provider="text", effort="high", max_tokens=8000,
                                            stream=True),
 })
 

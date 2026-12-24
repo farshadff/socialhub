@@ -30,16 +30,24 @@ def _safe_label(value: object, *, limit: int = 100) -> str:
     return label[:limit] or "unknown"
 
 
-def _error_class(error: dict) -> str:
+def _error_class(error: dict, status: int) -> str:
     """Classify the failure without logging provider text that might echo user input."""
     parts = [error.get("type"), error.get("message")]
     metadata = error.get("metadata")
     if isinstance(metadata, dict):
-        parts.extend(metadata.get(key) for key in ("type", "message", "raw"))
+        parts.extend(metadata.get(key) for key in ("type", "message", "raw", "limit_source"))
         raw_error = metadata.get("error")
         if isinstance(raw_error, dict):
             parts.extend(raw_error.get(key) for key in ("type", "message"))
     description = " ".join(str(part or "") for part in parts).lower()
+    if "openrouter_in_flight_budget" in description:
+        return "in_flight_budget"
+    if "openrouter_key_limit" in description:
+        return "key_limit"
+    if "openrouter_credits" in description:
+        return "credits"
+    if status == 402:
+        return "payment_required"
     if "schema" in description or "response_format" in description:
         return "structured_output"
     if "tool" in description or "web_search" in description:
@@ -96,14 +104,16 @@ def _log_provider_error(request: TextRequest, status: int, error: object,
                         request_id: object = None) -> None:
     details = error if isinstance(error, dict) else {}
     nested = _nested_error(details)
+    metadata = details.get("metadata")
+    limit_source = metadata.get("limit_source") if isinstance(metadata, dict) else None
     error_code = details.get("code") or nested.get("code")
     error_type = details.get("type") or nested.get("type")
     logger.warning(
         "openrouter_http_error task=%s model=%s status=%s request_id=%s "
-        "error_code=%s error_type=%s error_class=%s",
+        "error_code=%s error_type=%s limit_source=%s error_class=%s",
         _safe_label(request.task), _safe_label(request.model), status,
         _safe_label(request_id), _safe_label(error_code), _safe_label(error_type),
-        _error_class(details),
+        _safe_label(limit_source), _error_class(details, status),
     )
 
 
