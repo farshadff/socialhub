@@ -1,6 +1,8 @@
 """OpenRouter Chat Completions with structured output and provider-backed web search."""
 
 import base64
+import logging
+import re
 from decimal import Decimal
 
 import httpx
@@ -17,6 +19,56 @@ from .base import (
 )
 
 API_URL = "https://openrouter.ai/api/v1/chat/completions"
+logger = logging.getLogger(__name__)
+
+
+def _safe_label(value: object, *, limit: int = 100) -> str:
+    """Keep provider-controlled identifiers safe for a single structured log line."""
+    if not isinstance(value, (str, int, float)):
+        return "unknown"
+    label = re.sub(r"[^A-Za-z0-9_.:-]+", "_", str(value)).strip("_")
+    return label[:limit] or "unknown"
+
+
+def _error_class(error: dict) -> str:
+    """Classify the failure without logging provider text that might echo user input."""
+    description = " ".join(str(error.get(key) or "") for key in ("type", "message")).lower()
+    if "schema" in description or "response_format" in description:
+        return "structured_output"
+    if "tool" in description or "web_search" in description:
+        return "tool_configuration"
+    if "context" in description or "token limit" in description:
+        return "context_limit"
+    if "auth" in description or "api key" in description or "permission" in description:
+        return "authentication"
+    if "model" in description:
+        return "model_configuration"
+    if "quota" in description or "rate limit" in description:
+        return "quota"
+    if "moderation" in description or "content policy" in description:
+        return "content_policy"
+    if "invalid" in description or "bad request" in description or "validation" in description:
+        return "invalid_request"
+    return "provider_error"
+
+
+def _log_provider_error(request: TextRequest, status: int, error: object,
+                        request_id: object = None) -> None:
+    details = error if isinstance(error, dict) else {}
+    logger.warning(
+        "openrouter_http_error task=%s model=%s status=%s request_id=%s "
+        "error_code=%s error_type=%s error_class=%s",
+        _safe_label(request.task), _safe_label(request.model), status,
+        _safe_label(request_id), _safe_label(details.get("code")),
+        _safe_label(details.get("type")), _error_class(details),
+    )
+
+
+def _response_request_id(response: httpx.Response, body: dict | None = None) -> object:
+    return (response.headers.get("x-request-id")
+            or response.headers.get("x-openrouter-generation-id")
+            or response.headers.get("x-generation-id")
+            or ((body or {}).get("id")))
 
 
 def build_params(request: TextRequest) -> dict:
@@ -101,21 +153,40 @@ class OpenRouterTextProvider:
                 timeout=request.timeout,
             )
         except httpx.TimeoutException as exc:
+            logger.warning("openrouter_transport_error task=%s model=%s failure=timeout",
+                           _safe_label(request.task), _safe_label(request.model))
             raise ProviderError("timeout") from exc
         except httpx.RequestError as exc:
+            logger.warning("openrouter_transport_error task=%s model=%s failure=request_error",
+                           _safe_label(request.task), _safe_label(request.model))
             raise ProviderError("unavailable") from exc
+        if response.status_code >= 400:
+            try:
+                body = response.json()
+            except ValueError:
+                body = {}
+            if not isinstance(body, dict):
+                body = {}
+            error = body.get("error")
+            _log_provider_error(request, response.status_code, error,
+                                _response_request_id(response, body))
         _check_error(response.status_code, response.headers.get("retry-after"))
         try:
-            return self._response(request, response.json())
+            body = response.json()
+            return self._response(request, body, _response_request_id(response, body))
         except (TypeError, ValueError, AttributeError) as exc:
             raise ProviderError("unavailable") from exc
 
-    def _response(self, request: TextRequest, body: dict) -> TextResponse:
+    def _response(self, request: TextRequest, body: dict,
+                  request_id: object = None) -> TextResponse:
         choice = (body.get("choices") or [{}])[0]
         error = body.get("error") or choice.get("error")
         if error or choice.get("finish_reason") == "error":
-            code = (error or {}).get("code")
-            _check_error(code if isinstance(code, int) and code >= 400 else 502)
+            details = error if isinstance(error, dict) else {}
+            code = details.get("code")
+            status = code if isinstance(code, int) and code >= 400 else 502
+            _log_provider_error(request, status, details, request_id or body.get("id"))
+            _check_error(status)
         message = choice.get("message") or {}
         usage = body.get("usage") or {}
         details = usage.get("prompt_tokens_details") or {}
@@ -127,7 +198,7 @@ class OpenRouterTextProvider:
             text=message.get("content") or "",
             citations=_citations(message) if request.web_search is not None else [],
             model=body.get("model") or request.model,
-            request_id=body.get("id"),
+            request_id=request_id or body.get("id"),
             stop_reason=choice.get("finish_reason"),
             input_tokens=int(usage.get("prompt_tokens") or 0),
             output_tokens=int(usage.get("completion_tokens") or 0),
