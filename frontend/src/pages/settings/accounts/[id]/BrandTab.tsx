@@ -158,7 +158,12 @@ const BrandForm: React.FC<BrandFormProps> = ({ account, brand }) => {
         submitter={{
           render: () => (
             <FooterToolbar>
-              <Button type="primary" htmlType="submit" loading={saving}>
+              <Button
+                type="primary"
+                htmlType="button"
+                onClick={() => form.submit()}
+                loading={saving}
+              >
                 Save brand profile
               </Button>
             </FooterToolbar>
