@@ -53,7 +53,7 @@ docker info >/dev/null || die 'Start Docker Engine and grant this user access to
 docker compose version >/dev/null || die 'Install the Docker Compose plugin.'
 
 export COMPOSE_PROJECT_NAME=${COMPOSE_PROJECT_NAME:-socialhub-prod}
-export COMPOSE_PARALLEL_LIMIT=${COMPOSE_PARALLEL_LIMIT:-2}
+export COMPOSE_PARALLEL_LIMIT=${COMPOSE_PARALLEL_LIMIT:-1}
 state_dir=".deploy/$COMPOSE_PROJECT_NAME"
 [[ $COMPOSE_PROJECT_NAME =~ ^[a-z0-9][a-z0-9_-]*$ ]] || die 'Invalid Compose project name.'
 mkdir -p "$state_dir/backups"
@@ -80,7 +80,14 @@ domain=$(dc config --format json | python3 -c 'import json, sys; print(json.load
 [[ $domain =~ ^[A-Za-z0-9]([A-Za-z0-9.-]*[A-Za-z0-9])?$ && $domain != socialhub.example.com ]] ||
     die 'Set SOCIALHUB_DOMAIN to a DNS hostname in .env.prod.'
 
-request() { curl --noproxy '*' --resolve "$domain:443:127.0.0.1" --connect-timeout 4 --max-time 10 "$@"; }
+request() {
+    local insecure=()
+    # Caddy uses its local CA for IP addresses; this probe only connects to loopback.
+    if [[ $domain =~ ^[0-9]{1,3}(\.[0-9]{1,3}){3}$ ]]; then
+        insecure=(--insecure)
+    fi
+    curl "${insecure[@]}" --noproxy '*' --resolve "$domain:443:127.0.0.1" --connect-timeout 4 --max-time 10 "$@"
+}
 
 smoke() {
     local origin="https://$domain" attempt html asset headers code
