@@ -138,4 +138,5 @@ def test_provider_sdks_are_imported_only_under_providers():
             offenders.append(str(path.relative_to(BACKEND)))
     assert offenders == []
     providers_text = "".join(p.read_text() for p in allowed.glob("*.py"))
-    assert "import anthropic" in providers_text and "import openai" in providers_text
+    assert "OpenRouterTextProvider" in providers_text
+    assert "OpenRouterImageProvider" in providers_text

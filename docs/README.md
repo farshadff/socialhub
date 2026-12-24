@@ -24,7 +24,7 @@ The roadmap and story estimates remain useful as the original delivery plan; thi
 | [ARCHITECTURE.md](ARCHITECTURE.md) | Stack, backend apps, the content pipeline and its states, background work, how it scales later |
 | [DATA-MODEL.md](DATA-MODEL.md) | Every table, field and enum |
 | [API.md](API.md) | API conventions and the full endpoint index |
-| [AI-INTEGRATION.md](AI-INTEGRATION.md) | How Claude and OpenAI are called, the task list, prompts, cost logging |
+| [AI-INTEGRATION.md](AI-INTEGRATION.md) | OpenRouter configuration, task list, prompts and cost logging |
 | [INSTAGRAM-INTEGRATION.md](INSTAGRAM-INTEGRATION.md) | Meta Unified Login setup and current Instagram connection/research implementation; broader publishing and metrics design |
 | [DESIGN-SYSTEM.md](DESIGN-SYSTEM.md) | Panel layout, tokens, components, page states, navigation map |
 | [openapi.yaml](openapi.yaml) | The machine-readable contract for endpoints that already exist |

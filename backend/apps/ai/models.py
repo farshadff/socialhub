@@ -9,6 +9,7 @@ class AIRun(models.Model):
     """
 
     class Provider(models.TextChoices):
+        # Keep old values so already recorded runs remain representable. New calls use OpenRouter.
         ANTHROPIC = "anthropic"
         OPENAI = "openai"
         OPENROUTER = "openrouter"

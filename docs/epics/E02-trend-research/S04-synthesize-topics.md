@@ -14,7 +14,7 @@ As an operator, I want the collected signals grouped into a short list of topics
 
 ## Context
 
-This is the "find emerging hooks and topics" half of workflow step 02. A run can collect dozens of signals; nobody wants to read them one by one. The last stage of a research run sends the recent signals to Claude, which groups them into topics and writes hooks. Code then checks every signal reference, computes the evidence score and saves the topics. The score is computed in code, not by the model, so it is repeatable and explainable ([AI-INTEGRATION.md](../../AI-INTEGRATION.md), prompt rule 3).
+This is the "find emerging hooks and topics" half of workflow step 02. A run can collect dozens of signals; nobody wants to read them one by one. The last stage of a research run sends the recent signals to the configured OpenRouter text model, which groups them into topics and writes hooks. Code then checks every signal reference, computes the evidence score and saves the topics. The score is computed in code, not by the model, so it is repeatable and explainable ([AI-INTEGRATION.md](../../AI-INTEGRATION.md), prompt rule 3).
 
 The panel for topics is E02-S05. This story has no frontend work.
 
@@ -256,7 +256,7 @@ apps/ai/prompts/research.synthesize_topics/{system.md,user.md,schema.py,VERSION}
 
 | Item | Value |
 | --- | --- |
-| Provider | Claude through `run_text` with a schema; streaming, because the output can be long |
+| Provider | OpenRouter text model through `run_text` with a schema; streaming, because the output can be long |
 | Effort | `high` |
 | Caching | System prompt and brand profile first (cacheable); plan and signals last |
 

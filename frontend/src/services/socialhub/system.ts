@@ -8,13 +8,13 @@ import type { JobStarted } from './jobs';
 
 export type DependencyState = 'ok' | 'unavailable' | 'unknown';
 
-export type AiTextProvider = 'anthropic' | 'fake' | string;
-export type AiImageProvider = 'openai' | 'fake' | string;
+export type AiTextProvider = 'openrouter' | 'fake' | string;
+export type AiImageProvider = 'openrouter' | 'fake' | string;
 
 export type AiProviderStatus = {
   provider: string;
   configured: boolean;
-  /** Setting names that are missing, for example `ANTHROPIC_API_KEY`. */
+  /** Setting names that are missing, for example `OPENROUTER_API_KEY`. */
   missing: string[];
   model: string;
   /** Text only: per-task model overrides. */

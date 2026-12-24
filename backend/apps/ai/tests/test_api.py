@@ -68,19 +68,19 @@ def test_status_with_fake_providers(admin_api):
     assert body["storage"]["backend"] == "local"
 
 
-def test_status_with_real_providers_missing_keys_never_shows_secrets(admin_api, settings):
-    settings.SOCIALHUB_AI_TEXT_PROVIDER = "anthropic"
-    settings.ANTHROPIC_API_KEY = ""
-    settings.SOCIALHUB_AI_IMAGE_PROVIDER = "openai"
-    settings.OPENAI_API_KEY = "sk-secret-value"
-    settings.SOCIALHUB_AI_IMAGE_MODEL = "gpt-image-unpriced"
+def test_status_with_openrouter_never_shows_secrets(admin_api, settings):
+    settings.SOCIALHUB_AI_TEXT_PROVIDER = "openrouter"
+    settings.OPENROUTER_API_KEY = "sk-secret-value"
+    settings.SOCIALHUB_AI_TEXT_MODEL = "openai/gpt-5.2"
+    settings.SOCIALHUB_AI_IMAGE_PROVIDER = "openrouter"
+    settings.SOCIALHUB_AI_IMAGE_MODEL = "openai/gpt-image-unpriced"
     response = admin_api.get(STATUS)
     body = response.json()["ai"]
-    assert body["text"] == {"provider": "anthropic", "configured": False,
-                            "missing": ["ANTHROPIC_API_KEY"], "model": "claude-opus-5-5",
+    assert body["text"] == {"provider": "openrouter", "configured": True,
+                            "missing": [], "model": "openai/gpt-5.2",
                             "overrides": {}}
     assert body["image"]["configured"] is True and body["image"]["missing"] == []
-    assert body["models_without_price"] == ["gpt-image-unpriced"]
+    assert body["models_without_price"] == ["openai/gpt-5.2", "openai/gpt-image-unpriced"]
     assert "sk-secret-value" not in response.content.decode()
 
 
@@ -134,8 +134,8 @@ def test_ai_test_with_fake_providers(admin_api, django_capture_on_commit_callbac
 
 def test_ai_test_reports_missing_key_in_result(admin_api, settings,
                                                django_capture_on_commit_callbacks):
-    settings.SOCIALHUB_AI_IMAGE_PROVIDER = "openai"
-    settings.OPENAI_API_KEY = ""
+    settings.SOCIALHUB_AI_IMAGE_PROVIDER = "openrouter"
+    settings.OPENROUTER_API_KEY = ""
     settings.SOCIALHUB_AI_IMAGE_MODEL = ""
     response = _run_ai_test(admin_api, django_capture_on_commit_callbacks,
                             {"providers": ["image"]})
@@ -143,9 +143,9 @@ def test_ai_test_reports_missing_key_in_result(admin_api, settings,
     assert job.status == "succeeded"
     assert set(job.result) == {"image"}
     image = job.result["image"]
-    assert image["ok"] is False and image["provider"] == "openai" and image["model"] == ""
+    assert image["ok"] is False and image["provider"] == "openrouter" and image["model"] == ""
     assert image["error_code"] == "provider_not_configured"
-    assert image["error_detail"] == "OPENAI_API_KEY is not set."
+    assert image["error_detail"] == "OPENROUTER_API_KEY is not set."
     assert AIRun.objects.get(pk=image["ai_run_id"]).error_code == "provider_not_configured"
 
 
@@ -171,13 +171,13 @@ def test_ai_test_conflicts_with_running_test(admin_api):
 def runs(db):
     job = JobRun.objects.create(kind="t", target_type="system", target_id="x")
     rows = [
-        AIRun.objects.create(provider="anthropic", model="claude-opus-5-5", task="brief.generate",
+        AIRun.objects.create(provider="openrouter", model="openai/gpt-5.2", task="brief.generate",
                              prompt_version="1", input_tokens=4150, output_tokens=1260,
                              units={"attempts": 1}, cost_usd=Decimal("0.041900"),
                              latency_ms=9420, status="ok", provider_request_id="req_1",
                              job=job, payload={"request": {}, "response": {"text": "x"},
                                                "truncated": False}),
-        AIRun.objects.create(provider="anthropic", model="claude-opus-5-5", task="system.ping",
+        AIRun.objects.create(provider="openrouter", model="openai/gpt-5.2", task="system.ping",
                              prompt_version="1", input_tokens=20, output_tokens=3,
                              cost_usd=Decimal("0.000140"), latency_ms=1840, status="ok"),
         AIRun.objects.create(provider="fake", model="fake", task="system.ping", status="refused",
@@ -280,8 +280,11 @@ def _import_settings(**env):
 def test_fake_provider_refused_without_debug():
     result = _import_settings(DJANGO_DEBUG="false", SOCIALHUB_AI_TEXT_PROVIDER="fake")
     assert result.returncode != 0 and "fake AI provider" in result.stderr
-    result = _import_settings(DJANGO_DEBUG="false", SOCIALHUB_AI_TEXT_PROVIDER="anthropic",
-                              SOCIALHUB_AI_IMAGE_PROVIDER="openai")
+    result = _import_settings(DJANGO_DEBUG="false", SOCIALHUB_AI_TEXT_PROVIDER="openrouter",
+                              SOCIALHUB_AI_IMAGE_PROVIDER="openrouter",
+                              OPENROUTER_API_KEY="test-key",
+                              SOCIALHUB_AI_TEXT_MODEL="openai/gpt-5.2",
+                              SOCIALHUB_AI_IMAGE_MODEL="openai/gpt-image-2")
     # Other production rules (for example the encryption key) may still refuse; not this one.
     assert "fake AI provider" not in result.stderr
     result = _import_settings(DJANGO_DEBUG="true")  # boots without the old provider variables

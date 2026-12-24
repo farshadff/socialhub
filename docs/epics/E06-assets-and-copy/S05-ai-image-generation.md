@@ -14,7 +14,7 @@ As an operator, I want a fitting background image generated for a frame from the
 
 ## Context
 
-Each script frame has a `visual_prompt`: a description of the background or illustration, written by the script step with the instruction that it contains no text. Templates that accept an image (`title`, `statement`, `quote`, `image_caption`, `cta`) look better with one. This story generates that image through the AI gateway's image provider (OpenAI), stores it as an asset, and attaches it to the frame.
+Each script frame has a `visual_prompt`: a description of the background or illustration, written by the script step with the instruction that it contains no text. Templates that accept an image (`title`, `statement`, `quote`, `image_caption`, `cta`) look better with one. This story generates that image through the AI gateway's image provider (OpenRouter), stores it as an asset, and attaches it to the frame.
 
 Generated images never contain the frame's words. All text is drawn by the render templates (E06-S02), which is what keeps Persian text correct.
 
@@ -70,7 +70,7 @@ It is a Should story. Without it, frames use an uploaded or library image, or th
    | `4x5` | 1080 × 1350 | Portrait, nearest ratio to 4:5 |
    | `9x16` | 1080 × 1920 | Portrait, nearest ratio to 9:16 |
 
-   The exact size strings depend on the model in `SOCIALHUB_AI_IMAGE_MODEL`. They live in one mapping (`ai/providers/openai_images.py`) and are confirmed against OpenAI's documentation when implementing.
+   The exact size strings depend on the model in `SOCIALHUB_AI_IMAGE_MODEL`. `SOCIALHUB_AI_IMAGE_SIZES` supplies them to the OpenRouter image adapter; confirm the selected model accepts the sizes when configuring it.
 10. If the returned image's short side is below 1,000 px, it is still used and the frame gets the warning `background_low_resolution`.
 
 ### Result
@@ -95,7 +95,7 @@ It is a Should story. Without it, frames use an uploaded or library image, or th
 ### Failures
 
 16. **Refused.** If the provider declines the prompt, the gateway records an `AIRun` with status `refused` and the job fails with `error_code = provider_error` and `error_detail = "refused"`. The frame is unchanged.
-17. **Not configured.** With no OpenAI key, or the image provider set to `fake` in a hosted environment without fixtures, the endpoint returns `503 provider_not_configured` before creating a job. Locally the `fake` provider returns a deterministic gradient image.
+17. **Not configured.** With no OpenRouter key or image model, or the image provider set to `fake` in a hosted environment without fixtures, the endpoint returns `503 provider_not_configured` before creating a job. Locally the `fake` provider returns a deterministic gradient image.
 18. **Transient errors** retry inside the gateway up to three times. After that the job fails with `provider_error` and `retryable` semantics left to the operator (the button can be pressed again).
 
 ## Data
@@ -198,14 +198,14 @@ A refused or failed generation is reported on the job, not on this response.
 | --- | --- |
 | Task key | `image.generate` |
 | Gateway call | `run_image("image.generate", prompt=<assembled prompt>, size=<mapped size>, account_id=…, job_id=…)` |
-| Provider | OpenAI image generation, model from `SOCIALHUB_AI_IMAGE_MODEL` |
+| Provider | OpenRouter image generation, model from `SOCIALHUB_AI_IMAGE_MODEL` |
 | Input | The assembled prompt of rule 5 |
 | Output | Image bytes and MIME type (`ImageResult`) |
 | Logging | One `AIRun` per call with `units = {"images": 1, "size": "<size>"}` and cost from the price table |
 | Refusal | `AIRun.status = refused`; job fails with `provider_error` / `refused` (rule 16) |
 | Prompt files | `apps/ai/prompts/image.generate/` holds the fixed constraint text, the per-template placement hints and `VERSION`; changing them bumps the version |
 
-The prompt is assembled by `production/images/prompt.py`, not by a language model. No Claude call is made in this story.
+The prompt is assembled by `production/images/prompt.py`, not by a language model. This story makes no text-model call.
 
 ## Panel
 
@@ -227,7 +227,7 @@ Messages for failures:
 | --- | --- |
 | `provider_error` with detail `refused` | "The image provider declined this description. Edit it or choose an image from the library." |
 | `provider_error` (other) | "The image could not be generated. Try again in a moment." |
-| `provider_not_configured` | "Image generation is not set up. Ask an admin to add the OpenAI key." The Generate image button is hidden when `GET /system/status/` reports no image provider. |
+| `provider_not_configured` | "Image generation is not set up. Ask an admin to add the OpenRouter key." The Generate image button is hidden when `GET /system/status/` reports no image provider. |
 | `rate_limited` | "The limit of generated images for this item is reached." |
 
 States: the section is read-only when the version is not an editable draft; for `stat` and `list` templates the section shows "This template does not use an image."
@@ -240,7 +240,7 @@ States: the section is read-only when the version is not an editable draft; for 
 4. Given a custom `prompt` in the request, then `meta.subject` holds it and the frame's `visual_prompt` in the version is unchanged.
 5. Given a `stat` frame, when I request an image, then I get `400 validation_error`.
 6. Given the provider refuses, then the job fails with `provider_error` and detail `refused`, an `AIRun` with status `refused` exists, the frame is unchanged, and the panel shows the declined message.
-7. Given no OpenAI key is configured, then the endpoint returns `503 provider_not_configured` and no job is created.
+7. Given no OpenRouter key or image model is configured, then the endpoint returns `503 provider_not_configured` and no job is created.
 8. Given twelve generated images already exist for the item, then the next request returns `429 rate_limited`.
 9. Given `SOCIALHUB_PRODUCTION_AUTO_IMAGES` is true and a script with three frames that accept images and have visual prompts, when `production.start` runs, then three backgrounds are generated and attached before frames are rendered.
 10. Given auto generation fails for one frame, then production continues, that frame renders on the brand background, and the version has the warning `background_missing` for it.
@@ -254,7 +254,7 @@ States: the section is read-only when the version is not an editable draft; for 
 
 | ID | Task | Detail | Est. |
 | --- | --- | --- | --- |
-| E06-S05-BE1 | Prompt builder and size mapping | `production/images/prompt.py`: four-part assembly, colour naming from hex, per-template placement hints, limits; size mapping per layout in the OpenAI adapter; prompt files and `VERSION`. Unit tests. | 0.5 d |
+| E06-S05-BE1 | Prompt builder and size mapping | `production/images/prompt.py`: four-part assembly, colour naming from hex, per-template placement hints, limits; size mapping per layout in the OpenRouter adapter; prompt files and `VERSION`. Unit tests. | 0.5 d |
 | E06-S05-BE2 | Generate task and endpoint | `generate_frame_background` service (rule 12a) used by the `generate_frame_image` task, asset creation through the upload pipeline, attach, chained re-render, idempotency by job; `POST …/production/generate-image/` with guards, cap and error mapping; `uses_ai_generated` on the production serializer; `openapi.yaml`. | 0.75 d |
 | E06-S05-BE3 | Automatic backgrounds | Hook in the backgrounds step of `production.start` behind the setting; per-frame failure tolerance and warnings; fake-provider fixtures (gradient image, refusal, low resolution). | 0.25 d |
 

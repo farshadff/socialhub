@@ -16,7 +16,7 @@ As an operator, I want the words in every version checked for language quality, 
 
 Two of the five checks read text. The copy check judges how the content is written. The facts check judges whether what it states is supported by the sources recorded in step 02 and step 03 and carried on the brief as `references`.
 
-Both combine code and Claude. Code handles what can be decided exactly (banned terms, empty caption, whether a quoted number really appears in a source). Claude handles judgment (tone, grammar, hook, whether a source supports a claim). Both run in parallel with the design check inside the `qc.run` job (E07-S01).
+Both combine code with the configured OpenRouter text model. Code handles what can be decided exactly (banned terms, empty caption, whether a quoted number really appears in a source). The model handles judgment (tone, grammar, hook, whether a source supports a claim). Both run in parallel with the design check inside the `qc.run` job (E07-S01).
 
 ## Scope
 

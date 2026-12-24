@@ -307,7 +307,7 @@ The task takes a row lock on the `ContentItem` while it stores the version, so t
 | | |
 | --- | --- |
 | Task key | `script.generate` |
-| Provider | Claude through `ai.gateway.run_text` |
+| Provider | OpenRouter text model through `ai.gateway.run_text` |
 | Effort | `high` |
 | Call style | Streaming with the SDK's final-message helper; `max_tokens` 16,000 |
 | Output | Pydantic model `ScriptPackage` in `apps/ai/prompts/script.generate/schema.py`, exported as `Output = ScriptPackage`, mirroring the script package in [DATA-MODEL.md](../../DATA-MODEL.md) |

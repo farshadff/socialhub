@@ -14,7 +14,7 @@ As an operator, I want a caption and hashtags drafted for each reel and feed pos
 
 ## Context
 
-Step 06 of the workflow says "Draft captions and hashtags." The asset carries the message visually; the caption adds context and the call to action, and the hashtags help discovery. Both are written by Claude from the approved brief and script, in the account's content language and tone, and stored on the draft `ContentVersion` next to the asset. The copy check (E07-S03) later judges exactly this text, and the operator copies it from the posting pack (E08-S05) into the Instagram app.
+Step 06 of the workflow says "Draft captions and hashtags." The asset carries the message visually; the caption adds context and the call to action, and the hashtags help discovery. Both are written by the configured OpenRouter text model from the approved brief and script, in the account's content language and tone, and stored on the draft `ContentVersion` next to the asset. The copy check (E07-S03) later judges exactly this text, and the operator copies it from the posting pack (E08-S05) into the Instagram app.
 
 Stories have no caption on Instagram. For a story the copy step does nothing.
 
@@ -131,7 +131,7 @@ Errors:
 | Active job on the item | `409 job_in_progress` |
 | `feedback` longer than 1,000 characters | `400 validation_error` |
 | No approved brief on the item | `409 invalid_transition` with `details.reason = "brief_required"` |
-| Claude key missing | `503 provider_not_configured` |
+| OpenRouter key missing | `503 provider_not_configured` |
 
 ### `PUT /api/v1/content-items/{id}/copy/`
 

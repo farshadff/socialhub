@@ -13,7 +13,7 @@ Phase 1 implementation and demo audit, updated in the working tree on 2026-12-23
 | E00–E01 Foundation and weekly plan | Account, brand, planning, job and AI APIs are wired. The OpenRouter text adapter is integrated. Meta OAuth and token lifecycle code are present. | Supply an OpenRouter key and validate the deployed configuration. Confirm the pilot account, operators, goals and approved sources. |
 | E02 Trend research | Saved-source runs collect web, RSS and eligible Instagram signals. OpenRouter web search uses provider citations, and AI synthesis groups account signals into topics with hooks, format suggestions and evidence. | Verify live OpenRouter search and synthesis with a pilot query. Build the dedicated tracked-topic report and refresh workflow in the [topic research delivery plan](TOPIC-TRENDS-ROADMAP.md). Prove Meta hashtag and account access if used in the demo. |
 | E03 Feeds, ranking and selection | Integrated the feed, ranking, proposal and confirmation backend from `feature/e03-backend` with the current planning and content models. The panel uses Django for selection and content. | Run the selection workflow with a pilot source and live model, then confirm a candidate into a real slot in the deployed stack. |
-| E04–E06 Briefs, scripts and production | Content, brief, script, asset and production endpoints are mounted. Footage assembly and optional OpenAI image generation are implemented. | Verify the full plan-to-production path with the live model and renderer. Validate Persian output for each core format and each enabled optional production path. |
+| E04–E06 Briefs, scripts and production | Content, brief, script, asset and production endpoints are mounted. Footage assembly and optional OpenRouter image generation are implemented. | Verify the full plan-to-production path with the live model and renderer. Validate Persian output for each core format and each enabled optional production path. |
 | E07 Quality and review | Production submission transitions an item to `in_check`. The check and review screens call APIs without backend routes on `main`. | Implement the five checks, Pass/Revise/Escalate routing, bounded rework and operator review actions. Confirm that Pass hands off the checked revision to scheduling. |
 | E08 Scheduling and manual posting | Planning has slot rules and the panel has calendar and posting controls. The calendar and publication APIs are missing on `main`. | Implement persisted publications, automatic scheduling, calendar read and edit actions, a downloadable posting pack, and **Mark as published** with the Instagram link. |
 | E09 Manual metrics | The panel has post and account metric forms and views. The analytics APIs and checkpoint processing are missing on `main`. | Persist the 24 h and 7 d post checkpoints and 23 h Story checkpoint, manual follower counts, and due or missing-entry reminders. |
@@ -23,7 +23,7 @@ Phase 1 implementation and demo audit, updated in the working tree on 2026-12-23
 
 The implemented workflow reaches production submission at `in_check`. The remaining workflow starts with E07 and covers post scheduling, manual publishing, metrics and feedback. The [application route registry](../backend/config/urls.py), [production submit service](../backend/apps/production/services/orchestration.py) and [Graph provider](../backend/apps/instagram/providers/graph_api.py) show the current integration boundaries.
 
-Use a fresh pilot account with approved sources for acceptance. Development can explicitly select the fake AI and Instagram providers. The demo environment example starts with OpenRouter text, manual Instagram handling and optional images disabled. The [discovery records](../discovery/README.md) still list pilot ownership and source approval as open.
+Use a fresh pilot account with approved sources for acceptance. Development can explicitly select the fake AI and Instagram providers. The environment examples configure OpenRouter for text and image generation, plus manual Instagram handling. The [discovery records](../discovery/README.md) still list pilot ownership and source approval as open.
 
 ## 0. Phases
 
@@ -65,7 +65,7 @@ Two supporting epics exist only because the workflow cannot run without them: [E
 - One internal team, two roles (admin, operator), several Instagram accounts. An account is a handle, a timezone, a content language, a brand profile and posting rules; it has no connection to Instagram.
 - Formats: Reel, Story (image or video), single-image feed post.
 - Production modes: `design` (rendered image), `motion` (rendered frames animated into video), `video` (uploaded footage assembled), plus manual upload of a finished asset as an escape hatch.
-- AI through two providers: Claude (reasoning, writing, checking, vision) and OpenAI (image generation). Keys come from environment variables.
+- AI through OpenRouter for text, reasoning, writing, checking, vision, web search and image generation. The API key and model IDs come from environment variables.
 - Reading and analysing feeds: web search, RSS research sources and company feeds (JSON or RSS). An Instagram post the operator finds can be added by hand as a research signal with its link.
 - Scheduling: automatic times from the slots and posting rules, a week calendar, reschedule and cancel.
 - Posting by hand: every publication has `delivery = manual`. The panel gives the final asset and the full caption, and "Mark as published" takes the post link.
@@ -122,7 +122,7 @@ BE = backend days, FE = frontend days, QA = test days beyond the tests each task
 | E00-S02 | Panel shell, navigation and design tokens | Must | 0 | 3 | |
 | E00-S03 | Manage Instagram accounts and brand profile | Must | 2 | 2.5 | |
 | E00-S04 | Connect an Instagram account (Meta app setup, OAuth, provider layer) | Phase 2 | (4) | (1.5) | |
-| E00-S05 | AI gateway for Claude and OpenAI | Must | 3 | 0.5 | |
+| E00-S05 | AI gateway with OpenRouter | Must | 3 | 0.5 | |
 | E00-S06 | Background jobs, run tracking and media storage | Must | 2 | 1 | |
 | **E01** | **Weekly plan** | | **4.5** | **5.5** | |
 | E01-S01 | Create and edit the weekly plan | Must | 2 | 2.5 | |

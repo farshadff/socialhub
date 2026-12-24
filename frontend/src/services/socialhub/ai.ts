@@ -67,6 +67,7 @@ export const getAiRun = (id: number) => api.get<AiRunDetail>(`/ai/runs/${id}/`);
 
 /** Provider names as the panel shows them. */
 export const AI_PROVIDER_LABEL: Record<string, string> = {
+  // Legacy provider values remain for historical AIRun rows.
   anthropic: 'Claude',
   openai: 'OpenAI',
   openrouter: 'OpenRouter',

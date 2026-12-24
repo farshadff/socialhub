@@ -17,7 +17,7 @@ As an operator, I want the finished image or video looked at the way a designer 
 This is the only check that looks at pixels. It combines two sources:
 
 - **Render warnings.** When E06 renders a frame from a template, the renderer knows things exactly: a text box overflowed, a font lacked a glyph, a background was upscaled. Those warnings are turned into findings by rule.
-- **Vision.** Claude looks at the final image, or at up to four still images taken from the final video, together with the brand's logo and colours, and reports what a careful reviewer would see.
+- **Vision.** The configured OpenRouter text model looks at the final image, or at up to four still images taken from the final video, together with the brand's logo and colours, and reports what a careful reviewer would see.
 
 It runs in parallel with the copy and facts checks inside the `qc.run` job (E07-S01).
 

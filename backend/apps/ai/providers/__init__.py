@@ -1,9 +1,9 @@
-"""Provider adapters. Only this package imports the `anthropic` and `openai` SDKs (rule 2)."""
+"""Provider adapters used by the AI gateway."""
 
 from __future__ import annotations
 
-TEXT_PROVIDERS = ("anthropic", "openrouter", "fake")
-IMAGE_PROVIDERS = ("openai", "fake")
+TEXT_PROVIDERS = ("openrouter", "fake")
+IMAGE_PROVIDERS = ("openrouter", "fake")
 
 
 def text_provider(name: str):
@@ -11,10 +11,6 @@ def text_provider(name: str):
         from .openrouter_provider import OpenRouterTextProvider
 
         return OpenRouterTextProvider()
-    if name == "anthropic":
-        from .anthropic_provider import AnthropicTextProvider
-
-        return AnthropicTextProvider()
     if name == "fake":
         from .fake import FakeTextProvider
 
@@ -23,10 +19,10 @@ def text_provider(name: str):
 
 
 def image_provider(name: str):
-    if name == "openai":
-        from .openai_provider import OpenAIImageProvider
+    if name == "openrouter":
+        from .openrouter_image_provider import OpenRouterImageProvider
 
-        return OpenAIImageProvider()
+        return OpenRouterImageProvider()
     if name == "fake":
         from .fake import FakeImageProvider
 

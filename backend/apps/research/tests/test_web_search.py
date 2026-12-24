@@ -61,7 +61,7 @@ class WebSearchCollectorTests(SimpleTestCase):
     def test_failures_map_to_codes(self):
         cases = [(ProviderRefused("refused"), "refused"),
                  (ProviderError("rate_limited"), "provider_error"),
-                 (ProviderNotConfigured("ANTHROPIC_API_KEY"), "provider_not_configured")]
+                 (ProviderNotConfigured("OPENROUTER_API_KEY"), "provider_not_configured")]
         for exc, code in cases:
             with self.subTest(code=code), self.assertRaises(CollectorError) as err:
                 self.run_collector([exc])

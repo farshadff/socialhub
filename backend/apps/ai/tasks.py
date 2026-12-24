@@ -31,7 +31,7 @@ NON_STREAMING_MAX_TOKENS = 16000
 class TaskSpec:
     """Runtime options of one AI task.
 
-    - `provider`: `text` (Claude) or `image` (OpenAI image generation).
+    - `provider`: `text` or `image`; both real provider paths use OpenRouter.
     - `effort`: `low`, `medium` or `high`; sent as `output_config.effort`. None for image tasks.
     - `max_tokens`: output cap; non-streaming calls are capped at 16,000 (rule 17).
     - `stream`: stream long outputs and use the SDK's final-message helper.

@@ -30,16 +30,16 @@ const base = (): SystemStatus => ({
   workers: { default: 'ok', render: 'ok', publish: 'unknown' },
   ai: {
     text: {
-      provider: 'anthropic',
+      provider: 'openrouter',
       configured: true,
       missing: [],
-      model: 'claude-opus-5-5',
+      model: 'openai/gpt-5.2',
       overrides: {},
     },
     image: {
-      provider: 'openai',
+      provider: 'openrouter',
       configured: false,
-      missing: ['OPENAI_API_KEY'],
+      missing: ['SOCIALHUB_AI_IMAGE_MODEL'],
       model: '',
     },
     models_without_price: [],
@@ -76,12 +76,12 @@ describe('System status tab', () => {
   it('shows configured and missing providers and every card', async () => {
     vi.mocked(getSystemStatus).mockResolvedValue(base());
     const screen = await render(withQueryClient(<StatusTab />));
-    await expect.element(screen.getByText('claude-opus-5-5')).toBeVisible();
+    await expect.element(screen.getByText('openai/gpt-5.2')).toBeVisible();
     await expect
-      .element(screen.getByText('Claude', { exact: true }))
+      .element(screen.getByText('OpenRouter', { exact: true }))
       .toBeVisible();
     await expect
-      .element(screen.getByText('Missing OPENAI_API_KEY'))
+      .element(screen.getByText('Missing OPENROUTER_API_KEY'))
       .toBeVisible();
     await expect.element(screen.getByText('Ready').first()).toBeVisible();
     await expect
@@ -114,7 +114,7 @@ describe('System status tab', () => {
       missing: [],
       model: '',
     };
-    status.ai.models_without_price = ['claude-haiku-5-5'];
+    status.ai.models_without_price = ['openai/gpt-5.2-mini'];
     status.instagram = null;
     status.storage = null;
     vi.mocked(getSystemStatus).mockResolvedValue(status);
@@ -125,7 +125,7 @@ describe('System status tab', () => {
     await expect
       .element(
         screen.getByText(
-          'No price is set for claude-haiku-5-5; their cost is recorded as 0.',
+          'No fallback price is set for openai/gpt-5.2-mini; OpenRouter cost is used when reported.',
         ),
       )
       .toBeVisible();
@@ -148,8 +148,8 @@ describe('System status tab', () => {
         result: {
           text: {
             ok: true,
-            provider: 'anthropic',
-            model: 'claude-opus-5-5',
+            provider: 'openrouter',
+            model: 'openai/gpt-5.2',
             latency_ms: 1840,
             ai_run_id: 311,
             error_code: null,
@@ -157,12 +157,12 @@ describe('System status tab', () => {
           },
           image: {
             ok: false,
-            provider: 'openai',
+            provider: 'openrouter',
             model: '',
             latency_ms: 0,
             ai_run_id: 312,
             error_code: 'provider_not_configured',
-            error_detail: 'OPENAI_API_KEY is not set.',
+            error_detail: 'SOCIALHUB_AI_IMAGE_MODEL is not set.',
           },
         },
       }),
@@ -170,11 +170,11 @@ describe('System status tab', () => {
     const screen = await render(withQueryClient(<StatusTab />));
     await screen.getByRole('button', { name: 'Run AI test' }).click();
     await expect
-      .element(screen.getByText('Claude replied in 1.8 s'))
+      .element(screen.getByText('OpenRouter replied in 1.8 s'))
       .toBeVisible();
-    await expect.element(screen.getByText(/^OpenAI failed:/)).toBeVisible();
+    await expect.element(screen.getByText(/^OpenRouter failed:/)).toBeVisible();
     await expect
-      .element(screen.getByText('OPENAI_API_KEY is not set.'))
+      .element(screen.getByText('SOCIALHUB_AI_IMAGE_MODEL is not set.'))
       .toBeVisible();
     expect(startAiTest).toHaveBeenCalledTimes(1);
     // The status reloads after the test.
@@ -198,8 +198,8 @@ describe('aiTestLine', () => {
     expect(
       aiTestLine({
         ok: false,
-        provider: 'anthropic',
-        model: 'claude-opus-5-5',
+        provider: 'openrouter',
+        model: 'openai/gpt-5.2',
         latency_ms: 0,
         ai_run_id: 2,
         error_code: 'provider_error',
@@ -207,7 +207,7 @@ describe('aiTestLine', () => {
       }),
     ).toEqual({
       ok: false,
-      text: 'Claude failed: An external service failed. Try again in a few minutes.',
+      text: 'OpenRouter failed: An external service failed. Try again in a few minutes.',
       detail: 'overloaded',
     });
   });

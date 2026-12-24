@@ -1,4 +1,4 @@
-"""Web search collector: one Claude search call, then one structured extraction call.
+"""Web search collector: one OpenRouter search call, then one structured extraction call.
 
 E02-S02 rules 27-30 and the AI section. Every kept signal's URL must be one of the URLs the
 search call actually returned (rule 28).

@@ -17,7 +17,7 @@ As the product owner, I want proof that the whole ten-step workflow runs end to 
 Each story tests its own rules with unit and API tests. None of them proves that the steps connect: that an approved script really becomes a rendered asset that passes the checks, lands on the calendar, is posted by hand from its posting pack, gets its numbers entered at the evaluation checkpoints and returns as a finding in next week's plan. This story adds that proof in two forms:
 
 1. **An automated acceptance suite** that drives the API of the full Compose stack (real Postgres, Redis, Celery workers, render worker with Chromium and FFmpeg) with fake AI providers, the manual posting route (E08-S05), manual metric entry (E09-S03, E09-S04), a controllable clock and scriptable AI failures. It runs in CI.
-2. **A pilot dry run**: one real plan week on the production deployment from E11-S02, with real Claude and OpenAI, on a disposable Instagram professional account. Operators post each item by hand in the Instagram app and type the numbers in. A go-live checklist follows.
+2. **A pilot dry run**: one real plan week on the production deployment from E11-S02, using the configured OpenRouter text and image models, on a disposable Instagram professional account. Operators post each item by hand in the Instagram app and type the numbers in. A go-live checklist follows.
 
 The six points of "Definition of done for Phase 1" in [ROADMAP.md](../../ROADMAP.md) section 4 are the pass criteria. Rules about posting by hand come from E08-S05; metric entry from E09-S03 and E09-S04; QC outcomes from E07; feedback loops from E10.
 
@@ -214,7 +214,7 @@ Severity: `blocker` (the workflow cannot continue without a developer, or data i
 | --- | --- |
 | Pilot | Pass criteria met and signed; open issues accepted in writing |
 | Backups | Daily backup running and copied off the VM; one restore rehearsed and recorded with its duration |
-| Secrets | `ANTHROPIC_API_KEY`, `OPENAI_API_KEY`, S3 credentials and `DJANGO_SECRET_KEY` set in `.env.prod` and stored in the password manager; nothing secret in the repository |
+| Secrets | `OPENROUTER_API_KEY`, S3 credentials and `DJANGO_SECRET_KEY` set in `.env.prod` and stored in the password manager; nothing secret in the repository |
 | Configuration | `python manage.py check --deploy` clean; `ops_check` exits 0; no provider set to `fake`; `SOCIALHUB_TESTING_HOOKS` absent; AI price table covers the configured models; media bucket reachable over HTTPS from operators' machines and phones; format registry values confirmed by the pilot's posts (E04-S01 rule 5) |
 | Account | Instagram professional account; handle in Social Hub equals the Instagram username; brand profile complete (logos, colours, fonts, tone, banned terms, hashtags, disclosure); slot template and `posting_rules` reviewed; research and feed sources set |
 | Switches | Autopilot `selection`, `brief`, `script` **off** at launch (ROADMAP section 5) |
@@ -321,7 +321,7 @@ None in production. In the acceptance stack the `scheduler` service is not start
 
 ## AI
 
-None. The suite uses the fake providers only. Fixture variants it relies on, which the owning stories must ship: `copy.generate` → `too-long`; `qc.facts` → `unsupported-number`; defaults for every task that pass all checks; `report.weekly_findings` and `repurpose.suggest` defaults valid against their schemas. Real Claude and OpenAI calls happen only in the pilot.
+None. The suite uses the fake providers only. Fixture variants it relies on, which the owning stories must ship: `copy.generate` → `too-long`; `qc.facts` → `unsupported-number`; defaults for every task that pass all checks; `report.weekly_findings` and `repurpose.suggest` defaults valid against their schemas. Real OpenRouter calls happen only in the pilot.
 
 ## Panel
 

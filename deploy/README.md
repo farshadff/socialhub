@@ -11,7 +11,7 @@ editor .env.prod
 ./deploy.sh createsuperuser
 ```
 
-Fill in `SOCIALHUB_DOMAIN`, `SOCIALHUB_TLS_EMAIL`, the private S3 bucket and its credentials, and the API key for the configured AI provider. Caddy issues and renews the certificate using public DNS. The bucket must be reachable over HTTPS from the host and from operators' browsers. Allow `GET` and `HEAD` from the panel origin in the bucket CORS settings. Keep `.env.prod` private and retain its credentials in your password manager.
+Fill in `SOCIALHUB_DOMAIN`, `SOCIALHUB_TLS_EMAIL`, the private S3 bucket and its credentials, `OPENROUTER_API_KEY`, and the text and image model IDs. Caddy issues and renews the certificate using public DNS. The bucket must be reachable over HTTPS from the host and from operators' browsers. Allow `GET` and `HEAD` from the panel origin in the bucket CORS settings. Keep `.env.prod` private and retain its credentials in your password manager.
 
 The script builds local release images, backs up PostgreSQL before migration, collects Django static files, and starts the API, workers, and web server. It checks Django's production settings before activating a candidate. The HTTPS check verifies the target release, same-origin API readiness, secure CSRF cookies, SPA routing, compression, cache headers, and API 404s. The first build downloads Chromium, FFmpeg, and the dependency locks. Subsequent builds reuse Docker's cached layers.
 

@@ -52,28 +52,30 @@ def test_fake_is_configured_without_keys(settings):
 
 
 def test_missing_key_writes_airun_and_raises(settings, scripted):
-    """AC2: anthropic without ANTHROPIC_API_KEY."""
-    settings.SOCIALHUB_AI_TEXT_PROVIDER = "anthropic"
-    settings.ANTHROPIC_API_KEY = ""
+    """A real provider without its OpenRouter key fails before the provider call."""
+    settings.SOCIALHUB_AI_TEXT_PROVIDER = "openrouter"
+    settings.OPENROUTER_API_KEY = ""
+    settings.SOCIALHUB_AI_TEXT_MODEL = "openai/gpt-5.2"
     double = scripted()
     assert gateway.is_configured("text") is False
-    assert gateway.provider_status("text")["missing"] == ["ANTHROPIC_API_KEY"]
+    assert gateway.provider_status("text")["missing"] == ["OPENROUTER_API_KEY"]
     with pytest.raises(ProviderNotConfigured) as caught:
         run_text("system.ping", variables={})
     assert caught.value.code == "provider_not_configured"
-    assert caught.value.detail == "ANTHROPIC_API_KEY is not set."
+    assert caught.value.detail == "OPENROUTER_API_KEY is not set."
     run = AIRun.objects.get()
     assert (run.status, run.error_code, run.provider) == ("error", "provider_not_configured",
-                                                          "anthropic")
+                                                          "openrouter")
     assert double.requests == []
 
 
-def test_model_override_per_task(anthropic_settings, scripted):
-    anthropic_settings.SOCIALHUB_AI_TEXT_MODEL_OVERRIDES = {"system.ping": "claude-haiku-5-5"}
-    double = scripted(ok("pong", model="claude-haiku-5-5"))
+def test_model_override_per_task(openrouter_settings, scripted):
+    openrouter_settings.SOCIALHUB_AI_TEXT_MODEL_OVERRIDES = {
+        "system.ping": "openai/gpt-5.2-mini"}
+    double = scripted(ok("pong", model="openai/gpt-5.2-mini"))
     run_text("system.ping", variables={})
-    assert double.requests[0].model == "claude-haiku-5-5"
-    assert gateway.text_model("other.task") == "claude-opus-5-5"
+    assert double.requests[0].model == "openai/gpt-5.2-mini"
+    assert gateway.text_model("other.task") == "openai/gpt-5.2"
 
 
 # --- programming errors: before any provider call, no AIRun ---------------------------------
@@ -121,7 +123,7 @@ def test_more_than_eight_images_rejected(scripted):
 # --- retries ---------------------------------------------------------------------------------
 
 
-def test_rate_limited_twice_then_ok(anthropic_settings, scripted):
+def test_rate_limited_twice_then_ok(openrouter_settings, scripted):
     """AC4: one AIRun, units.attempts == 3, waits 2 then 8 seconds."""
     double = scripted(ProviderError("rate_limited"), ProviderError("rate_limited"), ok("pong"))
     result = run_text("system.ping", variables={})
@@ -131,14 +133,14 @@ def test_rate_limited_twice_then_ok(anthropic_settings, scripted):
     assert double.sleeps == [2, 8]
 
 
-def test_retry_after_longer_than_schedule_is_used_and_capped(anthropic_settings, scripted):
+def test_retry_after_longer_than_schedule_is_used_and_capped(openrouter_settings, scripted):
     double = scripted(ProviderError("rate_limited", retry_after=20),
                       ProviderError("unavailable", retry_after=500), ok())
     run_text("system.ping", variables={})
     assert double.sleeps == [20, 60]
 
 
-def test_gives_up_after_four_attempts(anthropic_settings, scripted):
+def test_gives_up_after_four_attempts(openrouter_settings, scripted):
     double = scripted(*[ProviderError("timeout") for _ in range(4)])
     with pytest.raises(ProviderError) as caught:
         run_text("system.ping", variables={})
@@ -149,7 +151,7 @@ def test_gives_up_after_four_attempts(anthropic_settings, scripted):
     assert run.payload["error"] == {"code": "provider_error", "detail": "timeout"}
 
 
-def test_bad_request_is_not_retried(anthropic_settings, scripted):
+def test_bad_request_is_not_retried(openrouter_settings, scripted):
     """AC5."""
     double = scripted(ProviderError("bad_request", retryable=False), ok())
     with pytest.raises(ProviderError) as caught:
@@ -161,16 +163,16 @@ def test_bad_request_is_not_retried(anthropic_settings, scripted):
 # --- outcomes --------------------------------------------------------------------------------
 
 
-def test_refusal_is_logged_as_refused(anthropic_settings, scripted):
+def test_refusal_is_logged_as_refused(openrouter_settings, scripted):
     """AC6: the fallback did not resolve it."""
     scripted(ok("", stop_reason="refusal", outcome=OUTCOME_REFUSED, fallback_used=True,
-                input_tokens=10, model="claude-opus-4-8"))
+                input_tokens=10, model="anthropic/claude-opus-4-8"))
     with pytest.raises(ProviderRefused) as caught:
         run_text("system.ping", variables={})
     assert (caught.value.code, caught.value.detail) == ("provider_error", "refused")
     run = AIRun.objects.get()
     assert run.status == "refused" and run.units["fallback_used"] is True
-    assert run.model == "claude-opus-4-8" and run.input_tokens == 10
+    assert run.model == "anthropic/claude-opus-4-8" and run.input_tokens == 10
 
 
 def test_refusal_raised_by_provider_is_logged(scripted):
@@ -181,7 +183,7 @@ def test_refusal_raised_by_provider_is_logged(scripted):
 
 
 @pytest.mark.parametrize("outcome", [OUTCOME_TRUNCATED, OUTCOME_INVALID])
-def test_truncated_or_invalid_output(anthropic_settings, scripted, outcome):
+def test_truncated_or_invalid_output(openrouter_settings, scripted, outcome):
     scripted(ok("{\"ideas\": [", outcome=outcome, stop_reason="max_tokens"))
     with pytest.raises(OutputInvalid) as caught:
         run_text("system.ping", variables={})
@@ -189,7 +191,7 @@ def test_truncated_or_invalid_output(anthropic_settings, scripted, outcome):
     assert AIRun.objects.get().status == "error"
 
 
-def test_schema_mismatch_is_output_invalid(prompt_task, anthropic_settings, scripted):
+def test_schema_mismatch_is_output_invalid(prompt_task, openrouter_settings, scripted):
     prompt_task("t.schema", {"schema.py": SCHEMA_PY})
     from apps.ai import registry
 
@@ -199,14 +201,14 @@ def test_schema_mismatch_is_output_invalid(prompt_task, anthropic_settings, scri
         run_text("t.schema", variables={"value": 1}, schema=schema)
 
 
-def test_web_search_failed(anthropic_settings, scripted):
+def test_web_search_failed(openrouter_settings, scripted):
     scripted(ok("", outcome=OUTCOME_WEB_SEARCH_FAILED))
     with pytest.raises(ProviderError) as caught:
         run_text("system.ping", variables={}, web_search=WebSearchOptions())
     assert caught.value.detail == "web_search_failed"
 
 
-def test_schema_result_cost_and_tokens(prompt_task, anthropic_settings, scripted):
+def test_schema_result_cost_and_tokens(prompt_task, openrouter_settings, scripted):
     """AC3: data is an instance of the schema; cost from the price table."""
     prompt_task("t.schema", {"schema.py": SCHEMA_PY})
     from apps.ai import registry
@@ -228,7 +230,7 @@ def test_schema_result_cost_and_tokens(prompt_task, anthropic_settings, scripted
     assert run.payload["response"]["data"] == {"ideas": [{"title": "A", "score": 50}]}
 
 
-def test_web_search_cost_and_citations_deduplicated(anthropic_settings, scripted):
+def test_web_search_cost_and_citations_deduplicated(openrouter_settings, scripted):
     scripted(ok("found", web_searches=2, citations=[
         {"url": "https://a.example/1", "title": "A"},
         {"url": "https://a.example/1", "title": "A again"},
@@ -242,24 +244,24 @@ def test_web_search_cost_and_citations_deduplicated(anthropic_settings, scripted
     assert run.cost_usd == Decimal("0.020000")
 
 
-def test_model_without_price(anthropic_settings, scripted):
-    scripted(ok(model="claude-new-model", input_tokens=1000, output_tokens=10))
+def test_model_without_price(openrouter_settings, scripted):
+    scripted(ok(model="vendor/new-model", input_tokens=1000, output_tokens=10))
     run_text("system.ping", variables={})
     run = AIRun.objects.get()
     assert run.cost_usd == 0 and run.units["price_missing"] is True
-    anthropic_settings.SOCIALHUB_AI_TEXT_MODEL = "claude-new-model"
-    assert gateway.models_without_price() == ["claude-new-model"]
+    openrouter_settings.SOCIALHUB_AI_TEXT_MODEL = "vendor/new-model"
+    assert gateway.models_without_price() == ["vendor/new-model"]
 
 
-def test_cost_helpers():
-    cost, missing = gateway.text_cost("claude-haiku-5-5", input_tokens=1_000_000,
+def test_cost_helpers(openrouter_settings):
+    cost, missing = gateway.text_cost("openai/gpt-5.2-mini", input_tokens=1_000_000,
                                       output_tokens=1_000_000)
     assert (cost, missing) == (Decimal("0.600000"), False)
     assert gateway.image_cost("unknown", size="1024x1024", shape="square") == (Decimal(0), True)
 
 
-def test_blocked_domains_are_merged(anthropic_settings, scripted):
-    anthropic_settings.SOCIALHUB_RESEARCH_BLOCKED_DOMAINS = ["spam.example"]
+def test_blocked_domains_are_merged(openrouter_settings, scripted):
+    openrouter_settings.SOCIALHUB_RESEARCH_BLOCKED_DOMAINS = ["spam.example"]
     double = scripted(ok())
     run_text("system.ping", variables={},
              web_search=WebSearchOptions(max_uses=2, blocked_domains=["Bad.example"]))
@@ -270,7 +272,7 @@ def test_blocked_domains_are_merged(anthropic_settings, scripted):
 # --- images, caching prefix, payload ---------------------------------------------------------
 
 
-def test_large_image_is_downscaled(anthropic_settings, scripted):
+def test_large_image_is_downscaled(openrouter_settings, scripted):
     """AC9: a 3000x4000 image is sent at most 1568 px on its long side, JPEG."""
     double = scripted(ok())
     run_text("system.ping", variables={},
@@ -284,7 +286,7 @@ def test_large_image_is_downscaled(anthropic_settings, scripted):
     assert set(options["images"][0]) == {"sha256", "bytes", "media_type"}
 
 
-def test_brand_block_and_content_language_with_account(prompt_task, anthropic_settings,
+def test_brand_block_and_content_language_with_account(prompt_task, openrouter_settings,
                                                          scripted):
     factories = pytest.importorskip("apps.accounts.tests.factories")
     account = factories.make_account(content_language="en")
@@ -299,7 +301,7 @@ def test_brand_block_and_content_language_with_account(prompt_task, anthropic_se
     assert AIRun.objects.get().account_id == account.pk
 
 
-def test_no_brand_block_when_task_opts_out(prompt_task, anthropic_settings, scripted):
+def test_no_brand_block_when_task_opts_out(prompt_task, openrouter_settings, scripted):
     factories = pytest.importorskip("apps.accounts.tests.factories")
     account = factories.make_account()
     prompt_task("t.nobrand", spec=TaskSpec(provider="text", effort="low", cache_brand=False))
@@ -315,7 +317,7 @@ def test_structured_variables_render_as_sorted_json(prompt_task, scripted):
     assert double.requests[0].user == 'Data: {"a": [2, "x"], "b": 1}'
 
 
-def test_non_streaming_max_tokens_capped(prompt_task, anthropic_settings, scripted):
+def test_non_streaming_max_tokens_capped(prompt_task, openrouter_settings, scripted):
     prompt_task("t.big", spec=TaskSpec(provider="text", effort="high", max_tokens=64000))
     prompt_task("t.stream", spec=TaskSpec(provider="text", effort="high", max_tokens=64000,
                                           stream=True))
@@ -327,7 +329,7 @@ def test_non_streaming_max_tokens_capped(prompt_task, anthropic_settings, script
     assert double.requests[0].effort == "high"
 
 
-def test_payload_truncated_at_64_kb(anthropic_settings, scripted):
+def test_payload_truncated_at_64_kb(openrouter_settings, scripted):
     scripted(ok("x" * 200_000))
     run_text("system.ping", variables={})
     run = AIRun.objects.get()
@@ -336,7 +338,7 @@ def test_payload_truncated_at_64_kb(anthropic_settings, scripted):
     assert run.payload["request"]["user"] == "Reply with the single word: pong"
 
 
-def test_payload_never_contains_api_key(anthropic_settings, scripted):
+def test_payload_never_contains_api_key(openrouter_settings, scripted):
     scripted(ok())
     run_text("system.ping", variables={})
     assert "test-key-not-real" not in json.dumps(AIRun.objects.get().payload)
@@ -349,10 +351,10 @@ def _job():
     return JobRun.objects.create(kind="test.kind", target_type="system", target_id="x")
 
 
-def test_call_guard_stops_at_limit(anthropic_settings, scripted):
+def test_call_guard_stops_at_limit(openrouter_settings, scripted):
     """AC8: 20 calls made; the 21st raises without calling the provider."""
     job = _job()
-    AIRun.objects.bulk_create([AIRun(job=job, provider="anthropic", task="system.ping",
+    AIRun.objects.bulk_create([AIRun(job=job, provider="openrouter", task="system.ping",
                                      status="ok") for _ in range(20)])
     double = scripted(ok())
     with pytest.raises(CallLimitExceeded) as caught:
@@ -361,8 +363,8 @@ def test_call_guard_stops_at_limit(anthropic_settings, scripted):
     assert double.requests == []
 
 
-def test_retries_share_one_airun_for_the_guard(anthropic_settings, scripted):
-    anthropic_settings.SOCIALHUB_AI_MAX_CALLS_PER_JOB = 2
+def test_retries_share_one_airun_for_the_guard(openrouter_settings, scripted):
+    openrouter_settings.SOCIALHUB_AI_MAX_CALLS_PER_JOB = 2
     job = _job()
     scripted(ProviderError("unavailable"), ok(), ok())
     run_text("system.ping", variables={}, job_id=job.pk)
@@ -375,10 +377,11 @@ def test_retries_share_one_airun_for_the_guard(anthropic_settings, scripted):
 # --- images ----------------------------------------------------------------------------------
 
 
-def test_run_image_with_double_appends_no_text_rule(openai_settings, scripted):
-    openai_settings.SOCIALHUB_AI_PRICES = {"gpt-image-2": {"per_image": {"1024x1024": 0.04}}}
+def test_run_image_with_double_appends_no_text_rule(openrouter_image_settings, scripted):
+    openrouter_image_settings.SOCIALHUB_AI_PRICES = {
+        "openai/gpt-image-2": {"per_image": {"1024x1024": 0.04}}}
     double = scripted(ImageResponse(content=_png(1024, 1024), mime="image/png",
-                                    model="gpt-image-2", request_id="req_img"))
+                                    model="openai/gpt-image-2", request_id="req_img"))
     result = run_image("system.ping_image", prompt="A calm sea", size="square")
     request = double.requests[0]
     assert request.size == "1024x1024" and request.prompt.startswith("A calm sea")
@@ -386,10 +389,10 @@ def test_run_image_with_double_appends_no_text_rule(openai_settings, scripted):
     assert (result.width, result.height, result.mime) == (1024, 1024, "image/png")
     run = AIRun.objects.get(pk=result.ai_run_id)
     assert run.cost_usd == Decimal("0.040000") and run.units["images"] == 1
-    assert run.input_tokens == 0 and run.provider == "openai"
+    assert run.input_tokens == 0 and run.provider == "openrouter"
 
 
-def test_run_image_refused(openai_settings, scripted):
+def test_run_image_refused(openrouter_image_settings, scripted):
     scripted(ProviderRefused())
     with pytest.raises(ProviderRefused):
         run_image("system.ping_image", prompt="x", size="landscape")
@@ -397,8 +400,8 @@ def test_run_image_refused(openai_settings, scripted):
 
 
 def test_run_image_missing_model(settings, scripted):
-    settings.SOCIALHUB_AI_IMAGE_PROVIDER = "openai"
-    settings.OPENAI_API_KEY = "k"
+    settings.SOCIALHUB_AI_IMAGE_PROVIDER = "openrouter"
+    settings.OPENROUTER_API_KEY = "k"
     settings.SOCIALHUB_AI_IMAGE_MODEL = ""
     scripted()
     with pytest.raises(ProviderNotConfigured) as caught:

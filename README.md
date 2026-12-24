@@ -2,7 +2,7 @@
 
 This is the container-first foundation for the internal Instagram MVP. It currently includes a Django/DRF API, an English Ant Design Pro admin preview, PostgreSQL, Redis, a Celery worker, a separate render worker, and one Celery Beat scheduler.
 
-The standard configuration uses OpenRouter for text and web research, manual Instagram posting, and template-based media production. Image generation is optional and disabled by default. See the [Phase 1 roadmap](docs/ROADMAP.md#current-mvp-status) for the workflow's implementation status.
+The standard configuration uses OpenRouter for text, web research, and image generation, manual Instagram posting, and template-based media production. See the [Phase 1 roadmap](docs/ROADMAP.md#current-mvp-status) for the workflow's implementation status.
 
 ## Production deployment
 
@@ -25,9 +25,9 @@ docker compose up --build -d
 docker compose exec backend python manage.py migrate
 ```
 
-Set `OPENROUTER_API_KEY` in the gitignored `.env`. For an existing installation, also set `SOCIALHUB_AI_TEXT_PROVIDER=openrouter`, `SOCIALHUB_AI_TEXT_MODEL=openai/gpt-5.2`, and `SOCIALHUB_AI_IMAGE_PROVIDER=disabled` for a template-only demo. Apply the environment change with `docker compose up -d --build --force-recreate backend worker render-worker scheduler`. In **Settings → System**, test the text provider. In **Research**, save a web query, run the account’s sources and open the resulting signal links.
+Set `OPENROUTER_API_KEY` and choose `SOCIALHUB_AI_TEXT_MODEL` and `SOCIALHUB_AI_IMAGE_MODEL` in the gitignored `.env`. Apply the environment change with `docker compose up -d --build --force-recreate backend worker render-worker scheduler`. In **Settings → System**, test the text and image providers. In **Research**, save a web query, run the account’s sources and open the resulting signal links.
 
-To enable optional image generation, set `SOCIALHUB_AI_IMAGE_PROVIDER=openai`, `OPENAI_API_KEY` and `SOCIALHUB_AI_IMAGE_MODEL`. The direct Anthropic text adapter is also available with `SOCIALHUB_AI_TEXT_PROVIDER=anthropic`, an Anthropic model ID and `ANTHROPIC_API_KEY`. Keep credentials in the deployment environment and use the local sample database settings only for development.
+Image generation uses OpenRouter’s Images API and the same `OPENROUTER_API_KEY`. Set `SOCIALHUB_AI_IMAGE_PROVIDER=disabled` if you want a template-only deployment. Keep credentials in the deployment environment and use the local sample database settings only for development.
 
 The initial image build includes Python/JavaScript dependency installation, Chromium, FFmpeg, and Noto fonts for the render-worker image. The scheduler is a single Compose service. Migrations run explicitly after PostgreSQL is healthy; workers do not race migrations during startup.
 

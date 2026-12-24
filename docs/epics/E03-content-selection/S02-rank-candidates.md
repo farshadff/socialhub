@@ -17,7 +17,7 @@ As an operator, I want every possible piece of content for the week scored and r
 The PDF says: "Rank suggestions and feed items by research evidence and goal fit." This story is that sentence. It gathers three kinds of input into one table, `Candidate`, and gives each row three scores and a rank:
 
 - **Evidence** — how well the idea is supported. Computed in code.
-- **Goal fit** — how well it serves this week's audience and goals. Judged by Claude, with a written rationale.
+- **Goal fit** — how well it serves this week's audience and goals. Judged by the configured OpenRouter text model, with a written rationale.
 - **Freshness** — how recent it is. Computed in code.
 
 The panel for candidates is built in E03-S03. This story is backend only.
@@ -304,7 +304,7 @@ Returns `200` with the candidate. Any field other than `status` returns `400 val
 
 ## AI
 
-Task key `selection.score_goal_fit`, provider Claude, effort `medium`, structured output. See [AI-INTEGRATION.md](../../AI-INTEGRATION.md).
+Task key `selection.score_goal_fit`, OpenRouter text model, effort `medium`, structured output. See [AI-INTEGRATION.md](../../AI-INTEGRATION.md).
 
 **Cached prefix (stable per account):** system prompt, role definitions, brand profile (`tone_of_voice`, `audience_summary`, `content_pillars`).
 

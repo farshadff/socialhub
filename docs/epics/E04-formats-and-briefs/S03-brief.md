@@ -370,7 +370,7 @@ A child that dies without finishing (worker killed) is failed by E00-S06's `core
 
 ## AI
 
-**Task key:** `brief.generate`. **Provider:** Claude through `ai.gateway.run_text`. **TaskSpec:** `provider="text"`, `effort="medium"`, `max_tokens=4000`, `stream=False`, `cache_brand=True`. The gateway adds the brand block (tone of voice, audience, pillars, banned terms, CTA examples, handle, language) to the cached system prefix.
+**Task key:** `brief.generate`. **Provider:** OpenRouter text model through `ai.gateway.run_text`. **TaskSpec:** `provider="text"`, `effort="medium"`, `max_tokens=4000`, `stream=False`, `cache_brand=True`. The gateway adds the brand block (tone of voice, audience, pillars, banned terms, CTA examples, handle, language) to the cached system prefix.
 
 **Inputs (`user.md` variables, inserted as JSON with sorted keys):**
 

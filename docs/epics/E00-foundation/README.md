@@ -13,7 +13,7 @@ In Phase 1 an account has no connection to Instagram. The Meta app setup, Instag
 - Sign-in with a session cookie and CSRF; two derived roles (admin, operator); users created by an admin through Django admin or `createsuperuser`.
 - The panel shell: Social Hub navigation, theme tokens, account switcher, shared components (`StatusTag`, `ContentText`, `DateTime`), English error text keyed by error code, removal of the template's demo pages.
 - Instagram accounts with their settings (handle, timezone, content language, `autopilot`, `posting_rules`) and one brand profile each. No connection to Instagram.
-- The AI gateway for Claude and OpenAI with a prompt registry, a fake provider, and the `AIRun` log. It also removes the scaffold's provider and publisher guard.
+- The AI gateway for OpenRouter text and image generation with a prompt registry, fake providers, and the `AIRun` log. It also removes the scaffold's provider and publisher guard.
 - `JobRun`, the job polling endpoint, `JobButton`/`JobProgress`, and the media storage setting (local, or a private S3-compatible bucket read through presigned URLs).
 
 **Phase 2 (Instagram API)**
@@ -36,7 +36,7 @@ In Phase 1 an account has no connection to Instagram. The Meta app setup, Instag
 | [E00-S02](S02-panel-shell.md) | Panel shell, navigation and design tokens | Must | 0 | 3 | |
 | [E00-S03](S03-accounts-and-brand.md) | Manage Instagram accounts and brand profile | Must | 2 | 2.5 | |
 | [E00-S04](S04-instagram-connection.md) | Connect an Instagram account (Meta app setup, OAuth, provider layer) | Phase 2 | (4) | (1.5) | |
-| [E00-S05](S05-ai-gateway.md) | AI gateway for Claude and OpenAI | Must | 3 | 0.5 | |
+| [E00-S05](S05-ai-gateway.md) | AI gateway with OpenRouter | Must | 3 | 0.5 | |
 | [E00-S06](S06-jobs-and-media-storage.md) | Background jobs, run tracking and media storage | Must | 2 | 1 | |
 | | **Phase 1 total** | | **8.5** | **8.5** | |
 
@@ -67,7 +67,7 @@ S01 ─► S02 shell ─► S03 accounts + brand ─► S05 / S06 panel parts
 | Panel components | Layout shell, account switcher, `StatusTag`, `ContentText`, `DateTime`, `JobButton`, `JobProgress`, error text map |
 | Background tasks | `system.ai_test`, daily `ai.prune_payloads`, `core.sweep_stale_jobs` every 5 minutes, daily `core.prune_jobs` |
 | AI tasks | `system.ping` |
-| Settings | `SOCIALHUB_AI_*`, `ANTHROPIC_API_KEY`, `OPENAI_API_KEY`, `SOCIALHUB_JOB_TIMEOUT_OVERRIDES`, `SOCIALHUB_MEDIA_BACKEND`, `SOCIALHUB_MEDIA_URL_TTL_SECONDS`, `SOCIALHUB_WORK_DIR` and the S3 settings |
+| Settings | `SOCIALHUB_AI_*`, `OPENROUTER_API_KEY`, `SOCIALHUB_JOB_TIMEOUT_OVERRIDES`, `SOCIALHUB_MEDIA_BACKEND`, `SOCIALHUB_MEDIA_URL_TTL_SECONDS`, `SOCIALHUB_WORK_DIR` and the S3 settings |
 | Documents | None |
 
 ## Depends on / needed by

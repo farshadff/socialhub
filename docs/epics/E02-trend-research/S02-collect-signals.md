@@ -22,7 +22,7 @@ This is the "record sources and signals" half of workflow step 02. A research ru
 
 - `ResearchRun` and `TrendSignal` tables.
 - `POST /research/runs/` and the `research.run` background job, with progress, per-source results and partial failure.
-- Collector protocol with two implementations: web search (Claude, two calls) and RSS.
+- Collector protocol with two implementations: web search (the configured OpenRouter text model, two calls) and RSS.
 - URL normalization and fingerprint deduplication.
 - A safe HTTP fetch helper that refuses private addresses.
 - Run history endpoints, signal list endpoint, manual signal entry.
@@ -382,7 +382,7 @@ A collector implements `collect(source, ctx) -> list[SignalDraft]` where `ctx` c
 
 | Item | Value |
 | --- | --- |
-| Provider | Claude through `run_text`, no schema |
+| Provider | OpenRouter text model through `run_text`, no schema |
 | Effort | `medium` |
 | Web search | `WebSearchOptions(max_uses=5, blocked_domains=SOCIALHUB_RESEARCH_BLOCKED_DOMAINS)` |
 | Variables | `query` (the source value), `window_start` and `window_end` (dates), `content_language`, `audience_summary` (plan, else brand profile), `content_pillars`, `objective` (plan, may be empty) |
@@ -394,7 +394,7 @@ The system prompt tells the model to search for what is new on the query inside 
 
 | Item | Value |
 | --- | --- |
-| Provider | Claude through `run_text` with a schema |
+| Provider | OpenRouter text model through `run_text` with a schema |
 | Effort | `low` |
 | Variables | `search_text` (output of call 1), `results` (list of `{url, title}` from the citations), `window_start`, `max_signals` = 8 |
 

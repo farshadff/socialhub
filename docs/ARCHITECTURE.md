@@ -11,7 +11,7 @@ The MVP is one Django application with background workers. It keeps the scaffold
 | Background work | Celery with Redis as broker, one Celery Beat scheduler | Already in `compose.yaml`: `worker`, `render-worker`, `scheduler`. |
 | Rendering | Headless Chromium (Playwright for Python) and FFmpeg in the `render-worker` image | HTML templates to PNG; PNG frames and clips to MP4. `ffmpeg`/`ffprobe` is also in the backend image for upload probing (E06-S01) and the format check (E07-S02). |
 | Panel | React 19, TypeScript, Umi Max 4, Ant Design 6, Pro Components | Already in `frontend/`. English, left-to-right. |
-| AI | `anthropic` and `openai` Python SDKs behind one gateway module | See [AI-INTEGRATION.md](AI-INTEGRATION.md). |
+| AI | OpenRouter text, vision, web search and image APIs behind one gateway module | See [AI-INTEGRATION.md](AI-INTEGRATION.md). |
 | Instagram | Meta's official Instagram API with Instagram Login (Graph API), called with `httpx` behind a provider interface | No third-party Instagram SDK. See [INSTAGRAM-INTEGRATION.md](INSTAGRAM-INTEGRATION.md). |
 | Media storage | Django storage API; local volume in development, S3-compatible bucket when hosted | Chosen by one setting. The hosted bucket must be reachable from the internet (section 6). |
 | Secrets | Environment variables; Instagram access tokens encrypted in the database with a key from the environment | No secrets in the repository. |
@@ -200,8 +200,8 @@ Every external system sits behind an interface with a fake implementation for te
 
 | Interface | Implementations | Setting |
 | --- | --- | --- |
-| `TextModel` (reasoning, writing, vision, web search) | `anthropic`, `fake` | `SOCIALHUB_AI_TEXT_PROVIDER` |
-| `ImageModel` (image generation) | `openai`, `fake` | `SOCIALHUB_AI_IMAGE_PROVIDER` |
+| `TextModel` (reasoning, writing, vision, web search) | `openrouter`, `fake` | `SOCIALHUB_AI_TEXT_PROVIDER` |
+| `ImageModel` (image generation) | `openrouter`, `fake` | `SOCIALHUB_AI_IMAGE_PROVIDER` |
 | `InstagramProvider` (connect, publish, verify, insights, account stats) | `graph_api` (default for real accounts), `manual`, `fake` | Per account: `AccountConnection.provider` (initial value `SOCIALHUB_IG_DEFAULT_PROVIDER`, allowed set `SOCIALHUB_IG_ALLOWED_PROVIDERS`) |
 | `FeedReader` | `rss` (`feedparser`), `json_api` | Per `FeedSource.kind`; both fetch through `core.http.safe_fetch` |
 | Media storage | local filesystem, S3-compatible | `SOCIALHUB_MEDIA_BACKEND` |

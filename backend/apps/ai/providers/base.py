@@ -48,7 +48,7 @@ class TextRequest:
 class TextResponse:
     outcome: str = OUTCOME_OK
     text: str = ""
-    data: Any = None  # parsed schema instance (Anthropic) or raw dict (fake), or None
+    data: Any = None  # parsed schema instance (OpenRouter) or raw dict (fake), or None
     citations: list[dict] = field(default_factory=list)
     model: str = ""
     stop_reason: str | None = None
@@ -79,3 +79,4 @@ class ImageResponse:
     model: str = ""
     request_id: str | None = None
     units: dict = field(default_factory=dict)
+    cost_usd: Decimal | None = None

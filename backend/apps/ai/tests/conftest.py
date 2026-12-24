@@ -35,7 +35,7 @@ class ScriptedProvider:
 
 
 def ok(text="done", **fields) -> TextResponse:
-    return TextResponse(text=text, model=fields.pop("model", "claude-opus-5-5"),
+    return TextResponse(text=text, model=fields.pop("model", "openai/gpt-5.2"),
                         stop_reason=fields.pop("stop_reason", "end_turn"), **fields)
 
 
@@ -56,18 +56,23 @@ def scripted(monkeypatch):
 
 
 @pytest.fixture
-def anthropic_settings(settings):
-    settings.SOCIALHUB_AI_TEXT_PROVIDER = "anthropic"
-    settings.ANTHROPIC_API_KEY = "test-key-not-real"
-    settings.SOCIALHUB_AI_TEXT_MODEL = "claude-opus-5-5"
+def openrouter_settings(settings):
+    settings.SOCIALHUB_AI_TEXT_PROVIDER = "openrouter"
+    settings.OPENROUTER_API_KEY = "test-key-not-real"
+    settings.SOCIALHUB_AI_TEXT_MODEL = "openai/gpt-5.2"
+    settings.SOCIALHUB_AI_PRICES = {
+        "openai/gpt-5.2": {"input": 4.00, "output": 20.00, "cache_read": 0.20,
+                           "cache_write": 5.00, "web_search": 0.01},
+        "openai/gpt-5.2-mini": {"input": 0.10, "output": 0.50},
+    }
     return settings
 
 
 @pytest.fixture
-def openai_settings(settings):
-    settings.SOCIALHUB_AI_IMAGE_PROVIDER = "openai"
-    settings.OPENAI_API_KEY = "test-key-not-real"
-    settings.SOCIALHUB_AI_IMAGE_MODEL = "gpt-image-2"
+def openrouter_image_settings(settings):
+    settings.SOCIALHUB_AI_IMAGE_PROVIDER = "openrouter"
+    settings.OPENROUTER_API_KEY = "test-key-not-real"
+    settings.SOCIALHUB_AI_IMAGE_MODEL = "openai/gpt-image-2"
     return settings
 
 

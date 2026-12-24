@@ -40,7 +40,7 @@ const THUMB_HEIGHT = 120;
 export const CAP_REACHED_TEXT =
   'The limit of generated images for this item is reached.';
 const NOT_CONFIGURED_TEXT =
-  'Image generation is not set up. Ask an admin to add the OpenAI key.';
+  'Image generation is not set up. Ask an admin to configure OpenRouter.';
 
 /** Failure text for a `production.generate_image` job (E06-S05 messages). */
 export function generateFailureText(

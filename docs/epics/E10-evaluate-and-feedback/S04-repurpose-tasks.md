@@ -286,7 +286,7 @@ Automatic creation itself is not a task: it runs inside the evaluation service c
 | | |
 | --- | --- |
 | Task key | `repurpose.suggest` |
-| Provider | Claude through `apps.ai.gateway.run_text` |
+| Provider | OpenRouter text model through `apps.ai.gateway.run_text` |
 | Effort | `low` |
 | Prompt files | `apps/ai/prompts/repurpose.suggest/` (`system.md`, `user.md`, `schema.py`, `VERSION`) |
 

@@ -92,7 +92,7 @@ const NOT_REPORTED = (
   <Typography.Text type="secondary">Not reported yet.</Typography.Text>
 );
 
-/** One line per provider after the AI test: "Claude replied in 1.8 s", or the error. */
+/** One line per provider after the AI test. */
 export function aiTestLine(outcome: AiTestOutcome): {
   ok: boolean;
   text: string;
@@ -228,7 +228,7 @@ const AiCard: FC<{ status: SystemStatus }> = ({ status }) => {
           <Alert
             type="warning"
             showIcon
-            title={`No price is set for ${priceless.join(', ')}; their cost is recorded as 0.`}
+            title={`No fallback price is set for ${priceless.join(', ')}; OpenRouter cost is used when reported.`}
           />
         ) : null}
         {tracked ? <JobProgress job={tracked} variant="inline" /> : null}

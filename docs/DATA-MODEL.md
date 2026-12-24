@@ -147,7 +147,7 @@ Stories that introduce a new kind add it here.
 | --- | --- | --- |
 | `job` | FK JobRun, null | |
 | `account` | FK, null | |
-| `provider` | enum | `anthropic`, `openai`, `fake` |
+| `provider` | enum | `openrouter`, `disabled`, `fake`; `anthropic` and `openai` remain for historical runs |
 | `model` | text | Exact model ID that answered (after any server-side fallback) |
 | `task` | text | Prompt key, for example `brief.generate` |
 | `prompt_version` | text | |

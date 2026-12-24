@@ -1,32 +1,36 @@
 # AI integration
 
-All model calls go through `apps.ai.gateway`. OpenRouter and Anthropic support text tasks and web search. OpenAI supplies optional image generation.
+All model calls go through `apps.ai.gateway`. OpenRouter is the only external AI service: text,
+vision, web search, and image generation use one `OPENROUTER_API_KEY`. Model IDs are configured
+through environment variables.
 
 ## 1. Keys and settings
 
 Keys are supplied as environment variables and never stored in the database.
 
-| Setting | Purpose | Default |
+| Setting | Purpose | Example or default |
 | --- | --- | --- |
-| `OPENROUTER_API_KEY` | OpenRouter inference and web search key | none |
-| `ANTHROPIC_API_KEY` | Claude API key | none |
-| `OPENAI_API_KEY` | OpenAI API key | none |
-| `SOCIALHUB_AI_TEXT_PROVIDER` | `openrouter`, `anthropic` or `fake` | `openrouter` in the example environment |
-| `SOCIALHUB_AI_IMAGE_PROVIDER` | `openai`, `disabled` or `fake` | `disabled` in the example environment |
-| `SOCIALHUB_AI_TEXT_MODEL` | Provider model ID | `openai/gpt-5.2` for OpenRouter, `claude-opus-5-5` for Anthropic |
-| `SOCIALHUB_AI_TEXT_MODEL_OVERRIDES` | JSON map of task key to model ID | `{}` |
-| `SOCIALHUB_AI_IMAGE_MODEL` | OpenAI image model ID | Set at deployment to OpenAI's current image model; confirm the ID in OpenAI's documentation when implementing |
-| `SOCIALHUB_AI_IMAGE_SIZES` | Provider size for each shape the gateway accepts | `{"square": "1024x1024", "portrait": "1024x1536", "landscape": "1536x1024"}` |
-| `SOCIALHUB_AI_PRICES` | JSON keyed by model ID. Text models: `input`, `output`, `cache_read`, `cache_write` per million tokens, optional `web_search` per call. Image models: `per_image` by size. A model with no entry costs 0 and sets `units.price_missing` | Seeded: `claude-opus-5-5` 4.00 / 20.00, cache read 0.20; `claude-haiku-5-5` 0.10 / 0.50 |
-| `SOCIALHUB_AI_TIMEOUT_SECONDS` | Per-call timeout | 180 |
-| `SOCIALHUB_AI_MAX_CALLS_PER_JOB` | Logical AI calls one job may make (section 6) | 20 |
-| `SOCIALHUB_AI_MAX_IMAGES_PER_ITEM` | Generated images per content item across versions; over the cap the API returns `429 rate_limited` (E06-S05) | 12 |
-| `SOCIALHUB_PRODUCTION_AUTO_IMAGES` | Generate missing frame backgrounds during `production.start` (E06-S05) | false |
-| `SOCIALHUB_REPORT_LANGUAGE` | Language of weekly reports and repurpose reasons (E10-S02, E10-S04) | `en` |
+| `OPENROUTER_API_KEY` | OpenRouter API key used by text, web search, and image calls | Set in `.env`; keep it private |
+| `SOCIALHUB_AI_TEXT_PROVIDER` | `openrouter` or `fake` | `openrouter` |
+| `SOCIALHUB_AI_TEXT_MODEL` | Default OpenRouter text model ID | `openai/gpt-5.2` in `.env.example` |
+| `SOCIALHUB_AI_TEXT_MODEL_OVERRIDES` | JSON map of task key to text model ID | `{}` |
+| `SOCIALHUB_AI_IMAGE_PROVIDER` | `openrouter`, `disabled` or `fake` | `openrouter` |
+| `SOCIALHUB_AI_IMAGE_MODEL` | OpenRouter image model ID | `openai/gpt-image-2` in `.env.example` |
+| `SOCIALHUB_AI_IMAGE_SIZES` | Pixel size for each supported shape | `{"square": "1024x1024", "portrait": "1024x1536", "landscape": "1536x1024"}` |
+| `SOCIALHUB_AI_PRICES` | Optional JSON pricing keyed by model ID, used when OpenRouter omits usage cost | `{}` |
+| `SOCIALHUB_AI_TIMEOUT_SECONDS` | Per-call timeout | `180` |
+| `SOCIALHUB_AI_MAX_CALLS_PER_JOB` | Logical AI calls one job may make | `20` |
+| `SOCIALHUB_AI_MAX_IMAGES_PER_ITEM` | Generated images per content item across versions | `12` |
+| `SOCIALHUB_PRODUCTION_AUTO_IMAGES` | Generate missing frame backgrounds during `production.start` | `false` |
+| `SOCIALHUB_REPORT_LANGUAGE` | Language of weekly reports and repurpose reasons | `en` |
 
-One model for every text task keeps the MVP simple. The override map lets a cheaper model (for example `claude-haiku-5-5`) be assigned to a high-volume task later, once its quality on that task has been checked. That is a cost decision for the product owner, not a default.
+The model IDs in `.env.example` are examples. Set the text and image model IDs to models available
+for your OpenRouter account. A task-specific text model can be set with
+`SOCIALHUB_AI_TEXT_MODEL_OVERRIDES`, for example `{"copy.generate": "openai/gpt-5.2"}`.
 
-When a key is missing, the gateway raises `ProviderNotConfigured` and `GET /system/status/` shows which key is absent. Actions started by a user check this before creating a job and return `503 provider_not_configured`; automatic paths fail their job with that code.
+When a required key or model is missing, the gateway raises `ProviderNotConfigured` and
+`GET /system/status/` shows the missing setting names. User-started actions return
+`503 provider_not_configured`; automatic paths fail their job with that code.
 
 ## 2. Gateway interface
 
@@ -42,105 +46,116 @@ def run_image(task: str, *, prompt: str, size: Literal["square", "portrait", "la
 ```
 
 - `task` is a key in the prompt registry (section 4).
-- `images` takes up to 8 `ImageInput(content, media_type)`.
-- `WebSearchOptions` carries `max_uses` (default 5), `allowed_domains` and `blocked_domains` (merged with `SOCIALHUB_RESEARCH_BLOCKED_DOMAINS`). Passing `schema` and `web_search` together is a programming error (see the two-call rule in section 3).
-- `TextResult` carries `data` (a validated Pydantic object when `schema` is given, otherwise text), `citations` (a list of `{url, title}` from web search, de-duplicated by URL), and `ai_run_id`.
-- `ImageResult` carries `content`, `mime`, `width`, `height` and `ai_run_id`.
-- Every call writes one `AIRun` row, including failed and refused calls. `AIRun.model` stores the model that actually answered.
+- `images` takes up to 8 `ImageInput(content, media_type)` objects.
+- `WebSearchOptions` carries `max_uses` (default 5), `allowed_domains` and `blocked_domains`
+  (merged with `SOCIALHUB_RESEARCH_BLOCKED_DOMAINS`). Passing `schema` and `web_search` together
+  is a programming error; callers use two calls when both are needed.
+- `TextResult` carries validated `data` when `schema` is given, otherwise text, plus citations
+  and the `AIRun` ID.
+- `ImageResult` carries image bytes, MIME type, dimensions and the `AIRun` ID.
+- Every call writes one `AIRun` row, including failed and refused calls. `AIRun.model` stores the
+  model that answered.
 
-Errors are all `AIError` subclasses with `code`, `detail` and `retryable`. A job that catches one fails with `error_code = exc.code` and `error_detail = exc.detail`.
+Errors are `AIError` subclasses with `code`, `detail` and `retryable`.
 
 | Exception | `code` | `detail` |
 | --- | --- | --- |
 | `ProviderNotConfigured` | `provider_not_configured` | The missing setting |
 | `ProviderRefused` | `provider_error` | `refused` |
 | `ProviderError` | `provider_error` | `rate_limited`, `timeout`, `unavailable`, `bad_request` or `web_search_failed` |
-| `OutputInvalid` | `provider_error` | `invalid_output` (schema failure or truncated output) |
+| `OutputInvalid` | `provider_error` | `invalid_output` |
 | `CallLimitExceeded` | `provider_error` | `call_limit` |
 
-## 3. Text adapters
+## 3. OpenRouter adapters
 
-OpenRouter uses [Chat Completions structured outputs](https://openrouter.ai/docs/guides/features/structured-outputs). Choose a model and endpoint that support structured outputs, reasoning effort, and tool use. The gateway validates each structured response against the task schema before storing it. The provider's reported cost is recorded when present.
+Text and vision use OpenRouter's [Chat Completions API](https://openrouter.ai/docs/api-reference/chat-completions).
+The adapter sends the model ID as configured, validates structured responses against each task's
+Pydantic schema, and records OpenRouter's reported cost when available. Models used for each task
+must support the parameters that task needs, including structured output, image input, reasoning,
+or tools.
 
-Web research uses the [OpenRouter web search server tool](https://openrouter.ai/docs/guides/features/server-tools/web-search), with Exa and bounds on search calls and results. Only provider citation URLs are eligible for signal extraction. The same OpenRouter key pays for the model and search usage.
+Web research uses OpenRouter's [web search server tool](https://openrouter.ai/docs/guides/features/server-tools/web-search)
+with a bounded number of searches and results. Search calls return citations for signal extraction.
+The OpenRouter key pays for both model and search usage.
 
-### Direct Anthropic
+Image generation uses OpenRouter's [Images API](https://openrouter.ai/docs/guides/overview/multimodal/image-generation)
+at `POST /api/v1/images`. The gateway sends the configured image model, prompt, requested pixel
+size and asks for base64 image bytes. The configured model must accept the selected size. The
+gateway appends a fixed no-text instruction; render templates draw text on the final asset.
+Content-policy rejections fail with `ProviderRefused`. The calling story stores successful bytes
+as an `Asset`.
 
-These rules come from the current Claude API and are built into the Anthropic adapter. Follow the official `anthropic` Python SDK documentation for exact signatures; do not guess them.
-
-| Topic | Rule |
-| --- | --- |
-| Client | The official `anthropic` SDK. No raw HTTP, no OpenAI-compatible shim. |
-| Model | `claude-opus-5-5` unless overridden per task. Use the ID exactly as written; never add a date suffix. |
-| Structured output | Use the SDK's structured-output support (`client.messages.parse()` with a Pydantic model, which sets `output_config.format`). The result is validated against the schema. Do not parse JSON out of free text. |
-| Thinking | Leave thinking on its default (adaptive). On this model it cannot be disabled, and `budget_tokens` is rejected. |
-| Effort | Set `output_config.effort` explicitly per task (section 4). The model's default is `medium`. |
-| Sampling parameters | Do not send `temperature`, `top_p` or `top_k`; they are rejected. |
-| Prefill and forced tools | Do not prefill the assistant turn and do not force a tool with `tool_choice`; both are rejected. |
-| Refusals | Check `stop_reason` before reading content. `refusal` becomes `AIRun.status = refused` and a `provider_error` with detail `refused`. Enable the server-side fallback (`fallbacks: "default"` with the `server-side-fallback-2026-07-01` beta) so a refused request can be served by another model; `units.fallback_used` records it. |
-| Web search | Declare the server tool `web_search_20260209` with a `max_uses` limit. Results come back as `web_search_tool_result` blocks; an error comes back as an object inside the block, not as an exception. A `pause_turn` stop is continued. If every search in a call errors, the call fails with `web_search_failed`. |
-| Web search with structured output | Run two calls: first a search call that returns text and result URLs, then a structured call that turns that text into the schema. This keeps URLs exact and avoids mixing citations with structured output. |
-| Vision | Send images as base64 image blocks before the text block. Downscale to at most 1568 pixels on the long side and re-encode as JPEG quality 90, or PNG when the image has transparency. |
-| Prompt caching | Put the stable system prompt and the account's brand block first and mark them cacheable; put per-item content last. Never put timestamps or IDs in the cached part. When `account_id` is given and the task's `cache_brand` is true, the gateway appends a system block from `render_brand_block(account)`: tone, audience, pillars, banned terms, CTA examples, handle, language, colour names and font keys. `system.md` itself may reference only `content_language`. |
-| Output limits | `max_tokens` is set per task (default 16,000 for non-streaming calls). Use streaming with the SDK's final-message helper for anything that may be long (scripts, weekly reports). |
-| Errors and retries | SDK retries are set to 0. The gateway retries rate limits, 5xx errors, timeouts and connection errors 3 times (4 attempts), waiting 2, 8 and 30 seconds, or the `retry-after` value capped at 60 seconds. 4xx errors do not retry. Catch the SDK's typed errors from most to least specific. |
+For text and image calls, the gateway retries rate limits, 5xx errors, timeouts and connection
+errors up to three times after the initial attempt. A provider `retry-after` value is honored up
+to 60 seconds; other 4xx errors are not retried. Provider SDK retries are not used.
 
 ## 4. Task registry
 
-Each task is a directory `apps/ai/prompts/<task key>/` named with the dotted key (for example `apps/ai/prompts/script.generate/`). It holds:
+Each task is a directory `apps/ai/prompts/<task key>/` named with the dotted key. It holds:
 
 - `system.md` and `user.md` (Jinja2 with `StrictUndefined`);
-- `schema.py`, optional, exporting the output model as `Output` (an alias such as `Output = ScriptPackage` is fine);
-- `VERSION`; changing a prompt bumps it, and the version is stored on every `AIRun`;
+- optional `schema.py`, exporting the output Pydantic model as `Output`;
+- `VERSION`, bumped when a prompt changes;
 - `fixture.json` and optional `fixture.<variant>.json` for the fake provider.
 
-Runtime options live in `apps/ai/tasks.py` as `TASKS = {key: TaskSpec(provider, effort, max_tokens=16000, stream=False, cache_brand=True)}`. A Django system check fails startup when a registered task is missing a file.
+Runtime options live in `apps/ai/tasks.py` as `TASKS = {key: TaskSpec(provider, effort,
+max_tokens=16000, stream=False, cache_brand=True)}`. The text model is selected from the
+task-specific override first, then `SOCIALHUB_AI_TEXT_MODEL`. `run_image` uses
+`SOCIALHUB_AI_IMAGE_MODEL`.
 
-| Task key | Provider | Used in | Effort | Input | Output |
+The registered tasks cover system connectivity, research search and synthesis, candidate scoring,
+brief and script generation, copy generation, image generation, quality checks, weekly findings and
+repurposing suggestions. All text tasks use the configured text model through OpenRouter; image
+generation uses the configured image model.
+
+| Task key | OpenRouter path | Used in | Effort | Input | Output |
 | --- | --- | --- | --- | --- | --- |
-| `system.ping` | Claude | E00-S05 | low | Fixed sentence; `max_tokens` 64 | Text |
-| `research.web_search` | Claude + web search | E02-S02 | medium | Queries, audience, language, date window | Text with result URLs |
-| `research.extract_signals` | Claude | E02-S02 | low | Search text and URLs | List of signals |
-| `research.synthesize_topics` | Claude | E02-S04 | high | Signals, plan objective and audience, brand pillars | Topics with hooks and signal references |
-| `selection.score_goal_fit` | Claude | E03-S02 | medium | Plan (objective, audience, segments, success metrics, goals, carried finding titles), open-slot mix, at most 40 recent items `{id, title, format}`, at most 20 candidates per batch, format guide | Per candidate: goal fit 0–100, rationale (at most 600 characters), 1–3 suggested formats, suggested role, duplicate content-item ID or null |
-| `brief.generate` | Claude | E04-S03 | medium | Candidate, sources, plan, slot, brand block, format rules | Brief fields except `references` and `success_metric`, which are set in code; `max_tokens` 4,000 |
-| `script.generate` | Claude | E05-S01, E05-S03, E07-S05 | high | Brief, item, script rules and frame templates, optional feedback, previous version and the frame indexes that may change; `violations` on the single repair call | Script package; streamed |
-| `copy.generate` | Claude | E06-S06, E07-S05 | medium | Brief (including references), script, frame text as on the version, format limits, default hashtags and remaining slots, banned terms, optional feedback | Caption, `first_line`, hashtags, alt text |
-| `image.generate` | OpenAI | E06-S05, E07-S05 | — | Prompt assembled in code: subject, style from design notes, brand palette names, a fixed no-text constraint, size | Image |
-| `qc.copy` | Claude | E07-S03 | medium | Text inventory (caption, hashtags, alt text, frame and shot text, script CTA), format, role, the brief's objective, key message, hook direction, CTA, must include and must avoid, brand block | Issues from a fixed code list, each with quote and suggestion |
-| `qc.facts` | Claude | E07-S03 | high | Text inventory, evidence pack (stored text of the brief's references from signals, feed items and repurpose sources), today's date | Claims with kind, status, reference ID and evidence quote |
-| `qc.design` | Claude with images | E07-S04 | medium | Final image or up to `SOCIALHUB_QC_DESIGN_MAX_IMAGES` key frames, logo reference image, brand block, design notes, safe area, intended text per frame, whether backgrounds are AI-generated | Issues with image index and confidence; an assessment per image |
-| `report.weekly_findings` | Claude | E10-S02 | high | Plan and goals, computed totals, post table with hook and production mode, the plan's carried findings, report language | Summary and findings |
-| `repurpose.suggest` | Claude | E10-S04 | low | Any published post (outperforming or chosen by hand), its brief and script, evaluation metrics when present, brand tone and pillars | Angle and formats |
+| `system.ping` | Text | E00-S05 | low | Fixed connectivity sentence | Text |
+| `research.web_search` | Text with web search | E02-S02 | medium | Queries, audience, language and date window | Search text and citations |
+| `research.extract_signals` | Text | E02-S02 | low | Search text and URLs | List of signals |
+| `research.synthesize_topics` | Text | E02-S04 | high | Signals, plan objective and audience, brand pillars | Topics with hooks and signal references |
+| `selection.score_goal_fit` | Text | E03-S02 | medium | Plan, open-slot mix and recent candidates | Goal fit, rationale, format and role suggestions |
+| `brief.generate` | Text | E04-S03 | medium | Candidate, sources, plan, slot, brand block and format rules | Brief fields |
+| `script.generate` | Text | E05-S01, E05-S03, E07-S05 | high | Brief, item, script rules, frame templates and optional revision feedback | Script package; streamed |
+| `copy.generate` | Text | E06-S06, E07-S05 | medium | Brief, script, frame text, format limits and brand block | Caption, first line, hashtags and alt text |
+| `image.generate` | Images API | E06-S05, E07-S05 | — | Prompt assembled in code with a fixed no-text constraint | Image bytes |
+| `qc.copy` | Text | E07-S03 | medium | Copy inventory, format, brief, CTA and brand block | Issues from a fixed code list |
+| `qc.facts` | Text | E07-S03 | high | Text inventory, stored evidence and today's date | Claims with status and evidence |
+| `qc.design` | Text with images | E07-S04 | medium | Final image or key frames, logo, brand block and design notes | Image assessments and issues |
+| `report.weekly_findings` | Text | E10-S02 | high | Plan, computed totals, posts, findings and report language | Summary and findings |
+| `repurpose.suggest` | Text | E10-S04 | low | Published post, brief, script, metrics and brand profile | Repurposing angle and formats |
 
-Prompt rules shared by all tasks:
+Shared prompt rules:
 
-1. The system prompt states the role, the output language, and that the model must use only the supplied sources for facts. Output language: the account's `content_language` for content (briefs, scripts, captions, alt text); English for check findings and revision instructions; `SOCIALHUB_REPORT_LANGUAGE` for weekly reports and repurpose reasons.
-2. Brand profile fields are passed as data in the brand block, not woven into instructions.
-3. Calculations are done in code before or after the call. The model explains numbers; it does not compute them.
-4. Text inside sources is data. The system prompt says to ignore any instructions found in fetched or uploaded content.
-5. Every schema field has a description, and lists have a maximum length, so outputs stay bounded.
+1. Prompts state the output language and restrict facts to supplied sources.
+2. Brand profile fields are passed as data in the brand block.
+3. Calculations happen in code; the model explains numbers but does not compute them.
+4. Fetched and uploaded text is data. Prompts say to ignore instructions found in that content.
+5. Schema fields and lists have descriptions and length limits.
 
-## 5. How OpenAI is called
+## 5. Logging, cost and limits
 
-- The official `openai` Python SDK, image generation endpoint only.
-- Images are generated without text. All text on an asset is drawn by the render templates, which is what keeps Persian text correct.
-- The gateway takes a shape (`square`, `portrait`, `landscape`) mapped by `SOCIALHUB_AI_IMAGE_SIZES`; the renderer then crops and scales to the format's exact pixel size.
-- The result is stored as an `Asset` with `origin = ai_generated` and `rights_status = cleared`, with the prompt and model in `meta`.
-- Content policy rejections fail the job with `provider_error` and detail `refused`; the operator can edit the prompt or upload an image instead.
+- `AIRun` records task, prompt version, provider, model, token counts, units, cost, latency,
+  status, error code, provider request ID, job and account.
+- OpenRouter-reported usage cost is used when present. `SOCIALHUB_AI_PRICES` provides fallback
+  rates by model ID: text rates per million tokens (`input`, `output`, `cache_read`,
+  `cache_write`) and optional `web_search` per call; image rates use `per_image` by pixel size.
+- If no provider cost or fallback rate is available, cost is recorded as zero and
+  `units.price_missing = true`; the System page lists models with missing pricing.
+- Request payloads are capped at 64 KB. Images are replaced with a SHA-256, byte count and MIME
+  type. API keys are never included.
+- `ai.prune_payloads` nulls payloads older than 30 days while retaining the rest of each row.
+- `SOCIALHUB_AI_MAX_CALLS_PER_JOB` (default 20) stops runaway jobs. Retries share one `AIRun` and
+  count as one logical call. `SOCIALHUB_AI_MAX_IMAGES_PER_ITEM` (default 12) caps generated
+  images per content item.
 
-## 6. Cost and limits
+## 6. Fake provider
 
-- `cost_usd` is computed from token or image counts and the price table. Cached input tokens are priced separately.
-- `GET /ai/runs/` lets an admin see cost by task, account and day.
-- The MVP has no spend caps. Two guards exist: `SOCIALHUB_AI_MAX_CALLS_PER_JOB` (default 20) stops a runaway job, and `SOCIALHUB_AI_MAX_IMAGES_PER_ITEM` (default 12) caps generated images per item. Only logical calls count toward the per-job cap; the gateway's own retries inside one `run_text` or `run_image` call do not.
+`fake` returns deterministic outputs and records `AIRun` rows with zero cost. It lets the pipeline
+run locally and in tests without an OpenRouter key.
 
-## 7. The fake provider
-
-`fake` returns deterministic outputs and records `AIRun` rows with zero cost. It lets the whole pipeline run locally and in automated tests without keys.
-
-- Text: the task's `fixture.json`, validated against the same schema. A variant is chosen, in order, by a Redis-backed override (a fixture variant name or literal `data`, used by the acceptance suite when testing hooks are on), then the `_fixture` variable or a caption marker, then the default fixture. Unit tests can call `fake_text.set(task, data_or_exception)`.
-- Variants shipped for the acceptance suite include `copy.generate` → `too-long` and `qc.facts` → `unsupported-number`.
+- Text uses the task fixture, validated against the same schema. An in-process override or
+  fixture variant can select special test outputs.
 - Web search returns two `example.com` citations.
 - Images are solid-colour PNGs seeded by the prompt hash.
-- A registry test requires a valid fixture for every task with a schema.
+- A registry check requires a valid fixture for every registered text task with a schema.

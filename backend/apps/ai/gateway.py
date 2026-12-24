@@ -92,9 +92,8 @@ def provider_status(kind: str) -> dict:
         provider = settings.SOCIALHUB_AI_TEXT_PROVIDER
         missing = []
         if provider != "fake":
-            key = {"anthropic": "ANTHROPIC_API_KEY", "openrouter": "OPENROUTER_API_KEY"}[provider]
-            if not getattr(settings, key):
-                missing.append(key)
+            if not settings.OPENROUTER_API_KEY:
+                missing.append("OPENROUTER_API_KEY")
             if not settings.SOCIALHUB_AI_TEXT_MODEL:
                 missing.append("SOCIALHUB_AI_TEXT_MODEL")
         return {
@@ -107,16 +106,16 @@ def provider_status(kind: str) -> dict:
     if kind == "image":
         provider = settings.SOCIALHUB_AI_IMAGE_PROVIDER
         missing = []
-        if provider == "openai":
-            if not settings.OPENAI_API_KEY:
-                missing.append("OPENAI_API_KEY")
+        if provider == "openrouter":
+            if not settings.OPENROUTER_API_KEY:
+                missing.append("OPENROUTER_API_KEY")
             if not settings.SOCIALHUB_AI_IMAGE_MODEL:
                 missing.append("SOCIALHUB_AI_IMAGE_MODEL")
         return {
             "provider": provider,
             "configured": provider != "disabled" and not missing,
             "missing": missing,
-            "model": {"fake": FAKE_MODEL, "openai": settings.SOCIALHUB_AI_IMAGE_MODEL}.get(
+            "model": {"fake": FAKE_MODEL, "openrouter": settings.SOCIALHUB_AI_IMAGE_MODEL}.get(
                 provider, ""
             ),
         }
@@ -132,10 +131,10 @@ def models_without_price() -> list[str]:
     """Configured real models with no row in `SOCIALHUB_AI_PRICES`."""
     prices = settings.SOCIALHUB_AI_PRICES or {}
     models = set()
-    if settings.SOCIALHUB_AI_TEXT_PROVIDER == "anthropic":
+    if settings.SOCIALHUB_AI_TEXT_PROVIDER == "openrouter":
         models.add(settings.SOCIALHUB_AI_TEXT_MODEL)
         models.update((settings.SOCIALHUB_AI_TEXT_MODEL_OVERRIDES or {}).values())
-    if settings.SOCIALHUB_AI_IMAGE_PROVIDER == "openai":
+    if settings.SOCIALHUB_AI_IMAGE_PROVIDER == "openrouter":
         models.add(settings.SOCIALHUB_AI_IMAGE_MODEL)
     return sorted(m for m in models if m and m not in prices)
 
@@ -546,6 +545,9 @@ def run_image(task: str, *, prompt: str, size: str, account_id: int | None = Non
     units = {"images": 1, **(response.units or {})}
     if provider == "fake":
         cost, price_missing = Decimal(0), False
+    elif response.cost_usd is not None:
+        cost = response.cost_usd.quantize(SIX_PLACES, rounding=ROUND_HALF_UP)
+        price_missing = False
     else:
         cost, price_missing = image_cost(response.model or model, size=pixel_size, shape=size)
     if price_missing:

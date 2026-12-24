@@ -140,33 +140,21 @@ SOCIALHUB_DEFAULT_ACCOUNT_TIME_ZONE = os.environ.get(
 )
 
 # AI gateway (E00-S05, docs/AI-INTEGRATION.md section 1). Keys come only from the environment.
-ANTHROPIC_API_KEY = os.environ.get("ANTHROPIC_API_KEY", "")
-OPENAI_API_KEY = os.environ.get("OPENAI_API_KEY", "")
 OPENROUTER_API_KEY = os.environ.get("OPENROUTER_API_KEY", "").strip()
 SOCIALHUB_AI_TEXT_PROVIDER = os.environ.get("SOCIALHUB_AI_TEXT_PROVIDER", "openrouter")
-SOCIALHUB_AI_IMAGE_PROVIDER = os.environ.get("SOCIALHUB_AI_IMAGE_PROVIDER", "disabled")
-SOCIALHUB_AI_TEXT_MODEL = os.environ.get(
-    "SOCIALHUB_AI_TEXT_MODEL",
-    "openai/gpt-5.2" if SOCIALHUB_AI_TEXT_PROVIDER == "openrouter" else "claude-opus-5-5",
-).strip()
+SOCIALHUB_AI_IMAGE_PROVIDER = os.environ.get("SOCIALHUB_AI_IMAGE_PROVIDER", "openrouter")
+SOCIALHUB_AI_TEXT_MODEL = os.environ.get("SOCIALHUB_AI_TEXT_MODEL", "").strip()
 SOCIALHUB_AI_TEXT_MODEL_OVERRIDES = json.loads(
     os.environ.get("SOCIALHUB_AI_TEXT_MODEL_OVERRIDES", "") or "{}"
 )
-# Set at deployment to OpenAI's current image model (confirm the ID in OpenAI's documentation).
-SOCIALHUB_AI_IMAGE_MODEL = os.environ.get("SOCIALHUB_AI_IMAGE_MODEL", "")
+SOCIALHUB_AI_IMAGE_MODEL = os.environ.get("SOCIALHUB_AI_IMAGE_MODEL", "").strip()
 SOCIALHUB_AI_IMAGE_SIZES = json.loads(
     os.environ.get("SOCIALHUB_AI_IMAGE_SIZES", "")
     or '{"square": "1024x1024", "portrait": "1024x1536", "landscape": "1536x1024"}'
 )
 # Per million tokens (text) or `per_image` by pixel size (image); `web_search` per search.
-# Seed from Anthropic's published prices; SOCIALHUB_AI_PRICES entries replace a model's row.
-SOCIALHUB_AI_PRICES = {
-    "claude-opus-5-5": {"input": 4.00, "output": 20.00, "cache_read": 0.20, "cache_write": 5.00,
-                        "web_search": 0.01},
-    "claude-haiku-5-5": {"input": 0.10, "output": 0.50, "cache_read": 0.01, "cache_write": 0.125,
-                         "web_search": 0.01},
-    **json.loads(os.environ.get("SOCIALHUB_AI_PRICES", "") or "{}"),
-}
+# OpenRouter usage costs are preferred; this table fills gaps for models without reported costs.
+SOCIALHUB_AI_PRICES = json.loads(os.environ.get("SOCIALHUB_AI_PRICES", "") or "{}")
 SOCIALHUB_AI_TIMEOUT_SECONDS = int(os.environ.get("SOCIALHUB_AI_TIMEOUT_SECONDS", "180"))
 SOCIALHUB_AI_MAX_CALLS_PER_JOB = int(os.environ.get("SOCIALHUB_AI_MAX_CALLS_PER_JOB", "20"))
 SOCIALHUB_AI_MAX_IMAGES_PER_ITEM = int(os.environ.get("SOCIALHUB_AI_MAX_IMAGES_PER_ITEM", "12"))
@@ -180,10 +168,10 @@ SOCIALHUB_APP_VERSION = os.environ.get("SOCIALHUB_APP_VERSION", "0.1.0")
 SOCIALHUB_ENVIRONMENT = os.environ.get("SOCIALHUB_ENVIRONMENT",
                                        "development" if DEBUG else "production")
 
-if SOCIALHUB_AI_TEXT_PROVIDER not in ("anthropic", "openrouter", "fake"):
-    raise ImproperlyConfigured("SOCIALHUB_AI_TEXT_PROVIDER must be anthropic, openrouter or fake.")
-if SOCIALHUB_AI_IMAGE_PROVIDER not in ("openai", "disabled", "fake"):
-    raise ImproperlyConfigured("SOCIALHUB_AI_IMAGE_PROVIDER must be openai, disabled or fake.")
+if SOCIALHUB_AI_TEXT_PROVIDER not in ("openrouter", "fake"):
+    raise ImproperlyConfigured("SOCIALHUB_AI_TEXT_PROVIDER must be openrouter or fake.")
+if SOCIALHUB_AI_IMAGE_PROVIDER not in ("openrouter", "disabled", "fake"):
+    raise ImproperlyConfigured("SOCIALHUB_AI_IMAGE_PROVIDER must be openrouter, disabled or fake.")
 # Production startup rule (E11-S02 rule 9): no fake AI provider without DJANGO_DEBUG=true.
 # The SQLite test database (SOCIALHUB_DB_ENGINE=sqlite) is exempt so the suite runs anywhere.
 if PRODUCTION and SOCIALHUB_TESTING_HOOKS:
@@ -191,7 +179,7 @@ if PRODUCTION and SOCIALHUB_TESTING_HOOKS:
 if PRODUCTION and "fake" in (SOCIALHUB_AI_TEXT_PROVIDER, SOCIALHUB_AI_IMAGE_PROVIDER):
     raise ImproperlyConfigured(
         "The fake AI provider is for local development only. Set a live text provider "
-        "and an image provider of openai or disabled when DJANGO_DEBUG=false."
+        "and an image provider of openrouter or disabled when DJANGO_DEBUG=false."
     )
 
 REDIS_URL = os.environ.get("REDIS_URL", "redis://localhost:6379/0")

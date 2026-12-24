@@ -286,7 +286,7 @@ Retries: the AI call uses the gateway's retries. The corrective second call in r
 | | |
 | --- | --- |
 | Task key | `report.weekly_findings` |
-| Provider | Claude through `apps.ai.gateway.run_text`, streamed |
+| Provider | OpenRouter text model through `apps.ai.gateway.run_text`, streamed |
 | Effort | `high` |
 | Prompt files | `apps/ai/prompts/report.weekly_findings/` (`system.md`, `user.md`, `schema.py`, `VERSION`) |
 

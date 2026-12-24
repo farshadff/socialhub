@@ -93,7 +93,7 @@ class SourceValueTests(SimpleTestCase):
         self.assertEqual(sources.default_label("web_search", "coffee trends"), "coffee trends")
         self.assertEqual(len(sources.default_label("web_search", "x" * 150)), 80)
 
-    @override_settings(SOCIALHUB_AI_TEXT_PROVIDER="anthropic", ANTHROPIC_API_KEY="")
+    @override_settings(SOCIALHUB_AI_TEXT_PROVIDER="openrouter", OPENROUTER_API_KEY="")
     def test_availability_without_provider(self):
         self.assertEqual(sources.availability("web_search")[1], "provider_not_configured")
         self.assertTrue(sources.availability("rss")[0])

@@ -69,7 +69,7 @@ manual upload ──────────────────────
 | Endpoints | Everything under "E06 Assets and copy" in [API.md](../../API.md), plus `PATCH /content-items/{id}/production/` introduced in S03 |
 | Panel | `/library`; the Production tab of `/content/:id`; shared components `MediaPreview`, `AssetPicker`, `AssetUploader`, `RightsTag` |
 | Job kinds | `production.start`, `production.render`, `production.generate_image`, `copy.generate` |
-| AI tasks | `copy.generate` (Claude), `image.generate` (OpenAI) |
+| AI tasks | `copy.generate` (OpenRouter text model), `image.generate` (OpenRouter image model) |
 | Queues | `render` for Chromium and FFmpeg work; `default` for AI calls and orchestration steps |
 
 ## Depends on / needed by

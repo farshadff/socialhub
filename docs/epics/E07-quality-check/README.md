@@ -14,7 +14,7 @@ Workflow step 07, "Check the output": every produced version is checked for desi
 
 **In Phase 1**
 
-- One check run per submitted version, with five checks: `format` and `rights` by rules, `copy`, `facts` and `design` by Claude plus a few rules.
+- One check run per submitted version, with five checks: `format` and `rights` by rules, `copy`, `facts` and `design` by the configured OpenRouter text model plus a few rules.
 - A fixed catalogue of finding codes, each with a severity, whether it can be fixed automatically, and what kind of rework fixes it.
 - Outcome aggregation and routing into the content pipeline.
 - The automatic revise loop, limited by `posting_rules.max_revisions` (default 2).

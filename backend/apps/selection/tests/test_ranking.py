@@ -295,7 +295,7 @@ class RankAPITests(RankFixture, APITestCase):
         self.assertEqual(response.json()["error"]["details"]["allowed_statuses"], ["draft", "active"])
         self.assertEqual(self.rank(999999).status_code, 400)
 
-    @override_settings(SOCIALHUB_AI_TEXT_PROVIDER="anthropic", ANTHROPIC_API_KEY="")
+    @override_settings(SOCIALHUB_AI_TEXT_PROVIDER="openrouter", OPENROUTER_API_KEY="")
     def test_missing_provider_key_is_503_before_any_job(self):
         response = self.rank(self.plan.pk)
         self.assertEqual(response.status_code, 503)

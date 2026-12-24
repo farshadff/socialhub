@@ -12,7 +12,7 @@ Before a week is planned in detail, the system looks at what the account's audie
 
 - A per-account watchlist of research sources: web search queries and RSS feeds.
 - A research run, started by hand from the panel, that collects signals from every active source and tolerates sources that fail.
-- Signals collected from web search (Claude with the web search tool), RSS and manual entry. Phase 1 has no Instagram API, so an Instagram post the operator finds by hand enters as a manual signal with its link (and its numbers, when known).
+- Signals collected from web search (the configured OpenRouter text model with the web search tool), RSS and manual entry. Phase 1 has no Instagram API, so an Instagram post the operator finds by hand enters as a manual signal with its link (and its numbers, when known).
 - Deduplication of signals by a URL fingerprint.
 - AI synthesis of signals into topics with summary, "why now", hooks, suggested formats and keywords, each linked to the signals that support it.
 - An evidence score computed in code, with a visible breakdown.
@@ -49,8 +49,8 @@ E02-S03 is implemented; a Meta app configuration, connected professional account
 
 1. The operator opens **Research → Sources** and adds what to watch: a few search queries and industry feeds. (S01)
 2. The operator picks the plan the research is for and presses **Run research**. The API creates a `ResearchRun` and a job. (S02)
-3. The run visits each active source in turn. Web search sources make two Claude calls (search, then extract). RSS sources are fetched and parsed. Each finding becomes a `TrendSignal` unless its fingerprint already exists. A source that fails is recorded and skipped. (S02)
-4. When collection ends, the run sends the recent signals to Claude, which returns topics that reference signal IDs. Code validates the references, computes the evidence score and saves the topics. (S04)
+3. The run visits each active source in turn. Web search sources make two calls to the configured OpenRouter text model (search, then extract). RSS sources are fetched and parsed. Each finding becomes a `TrendSignal` unless its fingerprint already exists. A source that fails is recorded and skipped. (S02)
+4. When collection ends, the run sends the recent signals to the configured OpenRouter text model, which returns topics that reference signal IDs. Code validates the references, computes the evidence score and saves the topics. (S04)
 5. The operator reviews topics in **Research → Topics**: reads the hooks, opens the supporting signals, shortlists the good ones and dismisses the rest. They can add a signal or a topic by hand at any time. (S05)
 6. E03-S02 turns topics with status `new` or `shortlisted` into candidates and ranks them.
 

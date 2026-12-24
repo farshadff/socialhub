@@ -47,7 +47,7 @@ The repository has a development `compose.yaml`: Django's `runserver`, the Vite 
 ### Server
 
 1. One VM: Ubuntu 24.04 LTS, at least 4 vCPU, 8 GB RAM and 80 GB SSD. The render worker (headless Chromium and FFmpeg) is the largest memory user; 8 GB allows one render at a time next to everything else.
-2. The VM must be able to reach `api.anthropic.com`, `api.openai.com`, the S3-compatible storage endpoint, and the RSS and company feed URLs the accounts watch (E02-S01, E03-S01). Choose a hosting region where all of them are reachable. If AI providers are not reachable directly, set `HTTPS_PROXY` and `NO_PROXY` for the backend and worker services; the Anthropic and OpenAI SDKs honour these variables. Social Hub makes no call to Instagram in Phase 1; operators post from the Instagram app on their own devices.
+2. The VM must be able to reach `openrouter.ai`, the S3-compatible storage endpoint, and the RSS and company feed URLs the accounts watch (E02-S01, E03-S01). Choose a hosting region where all of them are reachable. If OpenRouter is not reachable directly, set `HTTPS_PROXY` and `NO_PROXY` for the backend and worker services. Social Hub makes no call to Instagram in Phase 1; operators post from the Instagram app on their own devices.
 3. Installed on the host: Docker Engine with the Compose plugin, `certbot`, `rclone`, a non-root deploy user in the `docker` group, a firewall allowing only 22, 80 and 443, unattended security upgrades, and time synchronisation (scheduling depends on a correct clock).
 4. The application lives in `/opt/socialhub` (a git checkout at a release tag). The env file is `/opt/socialhub/.env.prod`, mode `600`, owned by the deploy user, and never committed.
 
@@ -103,9 +103,9 @@ The repository has a development `compose.yaml`: Django's `runserver`, the Vite 
 | `DJANGO_ALLOWED_HOSTS`, `DJANGO_CSRF_TRUSTED_ORIGINS` | | The domain, and `https://` + the domain |
 | `POSTGRES_DB`, `POSTGRES_USER`, `POSTGRES_PASSWORD`, `POSTGRES_HOST`, `POSTGRES_PORT` | password | Database |
 | `REDIS_URL`, `CELERY_BROKER_URL` | | Redis databases 0 and 1 |
-| `ANTHROPIC_API_KEY` | yes | Claude |
-| `OPENAI_API_KEY` | yes | OpenAI image generation |
-| `SOCIALHUB_AI_TEXT_PROVIDER`, `SOCIALHUB_AI_IMAGE_PROVIDER` | | `anthropic`, `openai` |
+| `OPENROUTER_API_KEY` | yes | Text, web search and image generation |
+| `SOCIALHUB_AI_TEXT_MODEL`, `SOCIALHUB_AI_IMAGE_MODEL` | yes | OpenRouter model IDs |
+| `SOCIALHUB_AI_TEXT_PROVIDER`, `SOCIALHUB_AI_IMAGE_PROVIDER` | | `openrouter` |
 | `SOCIALHUB_AI_TEXT_MODEL`, `SOCIALHUB_AI_TEXT_MODEL_OVERRIDES`, `SOCIALHUB_AI_IMAGE_MODEL`, `SOCIALHUB_AI_PRICES`, `SOCIALHUB_AI_TIMEOUT_SECONDS`, `SOCIALHUB_AI_MAX_CALLS_PER_JOB` | | See [AI-INTEGRATION.md](../../AI-INTEGRATION.md) |
 | `SOCIALHUB_MEDIA_BACKEND` | | `s3` (startup refuses anything else in production, rule 9) |
 | `SOCIALHUB_S3_ENDPOINT_URL`, `SOCIALHUB_S3_REGION`, `SOCIALHUB_S3_BUCKET`, `SOCIALHUB_S3_ACCESS_KEY_ID`, `SOCIALHUB_S3_SECRET_ACCESS_KEY`, `SOCIALHUB_S3_ADDRESSING_STYLE`, `SOCIALHUB_MEDIA_URL_TTL_SECONDS` | keys | Private media bucket (names to match E00-S06). The endpoint must be an `https://` URL reachable from the VM and from operators' browsers (rule 4a) |

@@ -8,7 +8,7 @@ from typing import Any
 
 @dataclass(frozen=True)
 class ImageInput:
-    """An image sent to Claude with a text task (vision). Up to 8 per call."""
+    """An image sent to the configured OpenRouter text model (vision). Up to 8 per call."""
 
     content: bytes
     media_type: str = "image/png"
@@ -17,7 +17,7 @@ class ImageInput:
 @dataclass(frozen=True)
 class WebSearchOptions:
     """Server-side web search limits. `blocked_domains` is merged with
-    `SOCIALHUB_RESEARCH_BLOCKED_DOMAINS`; Claude accepts allowed *or* blocked domains, not both."""
+    `SOCIALHUB_RESEARCH_BLOCKED_DOMAINS`; OpenRouter search accepts either allowed or blocked domains."""
 
     max_uses: int = 5
     allowed_domains: list[str] | None = None
