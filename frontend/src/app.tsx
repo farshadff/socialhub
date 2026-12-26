@@ -1,3 +1,4 @@
+import { UserOutlined } from '@ant-design/icons';
 import type { Settings as LayoutSettings } from '@ant-design/pro-components';
 import { SettingDrawer } from '@ant-design/pro-components';
 import { QueryClientProvider } from '@tanstack/react-query';
@@ -6,6 +7,7 @@ import { history, Link, useModel } from '@umijs/max';
 import type React from 'react';
 import { useEffect } from 'react';
 import ReviewMenuBadge from '@/components/ReviewMenuBadge';
+import PanelStyles from '@/components/PanelStyles';
 import {
   AccountSwitcher,
   AttentionBadge,
@@ -98,12 +100,13 @@ export const layout: RunTimeLayoutConfig = ({
 }) => ({
   menuItemRender: (item, dom) => {
     if (item.path) {
-      const menuContent = item.path === '/review' ? <ReviewMenuBadge>{dom}</ReviewMenuBadge> : dom;
-      return (
-        <Link to={item.path}>
-          {menuContent}
-        </Link>
-      );
+      const menuContent =
+        item.path === '/review' ? (
+          <ReviewMenuBadge>{dom}</ReviewMenuBadge>
+        ) : (
+          dom
+        );
+      return <Link to={item.path}>{menuContent}</Link>;
     }
     return dom;
   },
@@ -120,10 +123,21 @@ export const layout: RunTimeLayoutConfig = ({
     <AttentionBadge key="attention" />,
   ],
   avatarProps: {
-    src: undefined,
-    title: initialState?.currentUser?.name,
+    icon: <UserOutlined />,
+    title: (
+      <span className="account-name">{initialState?.currentUser?.name}</span>
+    ),
     render: (_, avatarChildren) => (
-      <AvatarDropdown>{avatarChildren}</AvatarDropdown>
+      <AvatarDropdown>
+        <button
+          type="button"
+          className="profile-menu"
+          aria-label="Profile menu"
+          aria-haspopup="menu"
+        >
+          {avatarChildren}
+        </button>
+      </AvatarDropdown>
     ),
   },
   footerRender: () => <Footer />,
@@ -136,10 +150,12 @@ export const layout: RunTimeLayoutConfig = ({
   childrenRender: (children) => (
     <>
       <SessionWatcher />
+      <PanelStyles />
       {children}
       <SettingDrawer
         disableUrlParams
         enableDarkTheme
+        drawerProps={{ closable: true, title: 'Appearance' }}
         collapse={initialState?.settingDrawerOpen}
         onCollapseChange={(open) => {
           setInitialState((state) =>

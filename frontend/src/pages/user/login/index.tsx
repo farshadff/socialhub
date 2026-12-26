@@ -5,7 +5,8 @@ import {
   type ProFormInstance,
 } from '@ant-design/pro-components';
 import { Helmet, history, Navigate, useModel } from '@umijs/max';
-import { Alert, Button, Card, theme } from 'antd';
+import { Alert, Button } from 'antd';
+import { createStyles } from 'antd-style';
 import React, { startTransition, useEffect, useRef, useState } from 'react';
 import {
   getCsrf,
@@ -16,16 +17,55 @@ import {
 import { isApiError } from '@/services/socialhub/http';
 import { applyFieldErrors } from '@/utils/applyFieldErrors';
 import { ERROR_TEXT, errorText } from '@/utils/errorText';
-import {
-  getSafeRedirectUrl,
-  HOME_PATH,
-  sessionStarted,
-} from '@/utils/session';
+import { getSafeRedirectUrl, HOME_PATH, sessionStarted } from '@/utils/session';
 
-/** The sign-in card's width from E00-S01. */
-const CARD_MAX_WIDTH = 400;
-/** The logo size on the sign-in card from E00-S01. */
-const LOGO_SIZE = 48;
+const useStyles = createStyles(({ token, css }) => ({
+  layout: css`
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    min-height: 100dvh;
+    background: ${token.colorBgContainer};
+    color: ${token.colorText};
+    @media (max-width: ${token.screenMD}px) {
+      grid-template-columns: minmax(0, 1fr);
+    }
+  `,
+  form: css`
+    display: grid;
+    align-items: center;
+    justify-items: center;
+    padding: ${token.paddingLG}px;
+    .ant-pro-form-login-top {
+      text-align: start;
+    }
+    .ant-pro-form-login-header {
+      justify-content: flex-start;
+    }
+    .ant-pro-form-login-title {
+      letter-spacing: -0.04em;
+      font-weight: 650;
+    }
+    .ant-pro-form-login-desc {
+      font-size: ${token.fontSizeLG}px;
+      margin-block: ${token.margin}px ${token.marginXL}px;
+    }
+    .ant-input-affix-wrapper,
+    .ant-btn {
+      min-height: 48px;
+    }
+    .ant-input-prefix {
+      color: ${token.colorTextSecondary};
+      margin-inline-end: ${token.marginSM}px;
+    }
+  `,
+  artwork: css`
+    background: ${token.colorPrimary} url('/sign-in.webp') center / cover
+      no-repeat;
+    @media (max-width: ${token.screenMD}px) {
+      display: none;
+    }
+  `,
+}));
 
 const TEXT = {
   unreachable: "Can't reach the server. Check your connection and try again.",
@@ -36,7 +76,9 @@ const TEXT = {
 /** "Too many attempts. Try again in {n} minutes." from `Retry-After` seconds. */
 export function rateLimitText(retryAfterSeconds: number | null): string {
   const minutes = Math.max(1, Math.ceil((retryAfterSeconds ?? 60) / 60));
-  return `Too many attempts. Try again in ${minutes} ${minutes === 1 ? 'minute' : 'minutes'}.`;
+  return `Too many attempts. Try again in ${minutes} ${
+    minutes === 1 ? 'minute' : 'minutes'
+  }.`;
 }
 
 type Problem =
@@ -45,7 +87,7 @@ type Problem =
   | { kind: 'list'; texts: string[] };
 
 const Login: React.FC = () => {
-  const { token } = theme.useToken();
+  const { styles } = useStyles();
   const { initialState, setInitialState } = useModel('@@initialState');
   const formRef = useRef<ProFormInstance<LoginBody>>(undefined);
   const [csrfReady, setCsrfReady] = useState(false);
@@ -70,13 +112,10 @@ const Login: React.FC = () => {
   // Re-enable the button once the rate-limit window passes.
   useEffect(() => {
     if (blockedUntil === null) return undefined;
-    const timer = window.setTimeout(
-      () => {
-        setBlockedUntil(null);
-        setProblem(null);
-      },
-      Math.max(0, blockedUntil - Date.now()),
-    );
+    const timer = window.setTimeout(() => {
+      setBlockedUntil(null);
+      setProblem(null);
+    }, Math.max(0, blockedUntil - Date.now()));
     return () => window.clearTimeout(timer);
   }, [blockedUntil]);
 
@@ -128,7 +167,10 @@ const Login: React.FC = () => {
           clearAndFocusPassword();
           return;
         case 'rate_limited':
-          setProblem({ kind: 'message', text: rateLimitText(error.retryAfter) });
+          setProblem({
+            kind: 'message',
+            text: rateLimitText(error.retryAfter),
+          });
           setBlockedUntil(Date.now() + (error.retryAfter ?? 60) * 1000);
           return;
         case 'csrf_failed':
@@ -170,37 +212,25 @@ const Login: React.FC = () => {
   } else if (problem?.kind === 'message') {
     alert = <Alert type="error" showIcon title={problem.text} />;
   } else if (problem?.kind === 'list') {
-    alert = (
-      <Alert type="error" showIcon title={problem.texts.join(' ')} />
-    );
+    alert = <Alert type="error" showIcon title={problem.texts.join(' ')} />;
   }
 
   return (
-    <div
-      style={{
-        minHeight: '100vh',
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'center',
-        padding: token.paddingLG,
-        background: token.colorBgLayout,
-      }}
-    >
+    <main className={styles.layout}>
       <Helmet>
         <title>Sign in · Social Hub</title>
       </Helmet>
-      <Card style={{ width: '100%', maxWidth: CARD_MAX_WIDTH }}>
+      <div className={styles.form}>
         <LoginForm<LoginBody>
           formRef={formRef}
+          containerStyle={{
+            width: '100%',
+            maxWidth: 400,
+            padding: 0,
+            height: 'auto',
+          }}
           contentStyle={{ minWidth: 0, width: '100%' }}
-          logo={
-            <img
-              alt=""
-              src="/socialhub.svg"
-              width={LOGO_SIZE}
-              height={LOGO_SIZE}
-            />
-          }
+          logo={<img alt="" src="/socialhub.svg" width={44} height={44} />}
           title="Social Hub"
           subTitle="Sign in to continue"
           submitter={{
@@ -215,9 +245,7 @@ const Login: React.FC = () => {
             await handleSubmit(values);
           }}
         >
-          {alert ? (
-            <div style={{ marginBottom: token.marginLG }}>{alert}</div>
-          ) : null}
+          {alert ? <div style={{ marginBottom: 24 }}>{alert}</div> : null}
           <ProFormText
             name="username"
             label="Username"
@@ -240,8 +268,9 @@ const Login: React.FC = () => {
             rules={[{ required: true, message: 'Enter your password' }]}
           />
         </LoginForm>
-      </Card>
-    </div>
+      </div>
+      <div className={styles.artwork} aria-hidden="true" />
+    </main>
   );
 };
 

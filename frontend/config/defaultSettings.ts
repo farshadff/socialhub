@@ -13,13 +13,21 @@ const Settings: ProLayoutProps & {
   colorPrimary: token.colorPrimary,
   layout: 'mix',
   contentWidth: 'Fluid',
-  fixedHeader: false,
+  fixedHeader: true,
   fixSiderbar: true,
+  siderWidth: 216,
   colorWeak: false,
   title: 'Social Hub',
   logo: '/socialhub.svg',
   iconfontUrl: '',
-  token: {},
+  token: {
+    header: { heightLayoutHeader: 64 },
+    sider: { paddingInlineLayoutMenu: 12, paddingBlockLayoutMenu: 12 },
+    pageContainer: {
+      paddingInlinePageContainerContent: 28,
+      paddingBlockPageContainerContent: 32,
+    },
+  },
 };
 
 export default Settings;

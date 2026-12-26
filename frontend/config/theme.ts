@@ -6,7 +6,7 @@
  * layout. Components read tokens through `theme.useToken()` or `antd-style`; no file under `src/`
  * contains a literal colour, font family or radius.
  *
- * `colorSuccess`, `colorWarning`, `colorError` and `colorInfo` stay Ant Design defaults on purpose.
+ * The info palette also supplies link colours, including their dark-mode variants.
  */
 
 /** Ant Design's default system font stack (`token.fontFamily` in antd 6). */
@@ -17,8 +17,9 @@ export const ANTD_FONT_STACK =
 export const PERSIAN_FONT = 'Vazirmatn';
 
 export const token = {
-  colorPrimary: '#1677ff',
-  borderRadius: 8,
+  colorPrimary: '#2355d8',
+  colorInfo: '#2355d8',
+  borderRadius: 10,
   fontSize: 14,
   /** Ant Design's default stack with Vazirmatn appended for Persian glyphs. */
   fontFamily: `${ANTD_FONT_STACK}, ${PERSIAN_FONT}`,

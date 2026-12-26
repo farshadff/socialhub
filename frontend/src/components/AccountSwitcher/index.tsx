@@ -1,9 +1,7 @@
 import { useModel } from '@umijs/max';
+import { InstagramOutlined } from '@ant-design/icons';
 import { Select, Space, Typography } from 'antd';
 import React from 'react';
-
-/** The switcher's width from E00-S02 rule 19. */
-const WIDTH = 220;
 
 /**
  * Top-bar account switcher (E00-S02 rules 19–20): active accounts by handle, searchable by handle
@@ -18,7 +16,9 @@ const AccountSwitcher: React.FC = () => {
   return (
     <Select
       aria-label="Instagram account"
-      style={{ width: WIDTH }}
+      className="account-switcher"
+      prefix={<InstagramOutlined />}
+      optionLabelProp="handle"
       loading={loading}
       disabled={empty}
       placeholder={empty ? 'No accounts' : 'Choose an account'}
@@ -32,6 +32,7 @@ const AccountSwitcher: React.FC = () => {
       }}
       options={accounts.map((account) => ({
         value: account.id,
+        handle: `@${account.handle}`,
         search: `${account.handle} ${account.display_name}`,
         label: (
           <Space size={4}>

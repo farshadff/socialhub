@@ -1,7 +1,18 @@
+import {
+  InstagramOutlined,
+  PauseCircleOutlined,
+  SendOutlined,
+} from '@ant-design/icons';
 import { Link, useModel } from '@umijs/max';
 import { Tooltip } from 'antd';
 import React from 'react';
 import StatusTag, { lookupStatus } from '@/components/StatusTag';
+
+const CompactIndicator = ({ icon }: { icon: React.ReactNode }) => (
+  <span className="compact-indicator" aria-hidden="true">
+    {icon}
+  </span>
+);
 
 /** Connection states worth a top-bar warning; `connected` (including `manual`) shows nothing. */
 const UNHEALTHY = new Set(['expiring', 'needs_attention', 'disconnected']);
@@ -23,7 +34,10 @@ export const ConnectionIndicator: React.FC = () => {
         to={`/settings/accounts/${currentAccount.id}?tab=connection`}
         aria-label={`Instagram connection: ${label}. Open connection settings`}
       >
-        <StatusTag kind="connection" status={status} />
+        <span className="indicator-label">
+          <StatusTag kind="connection" status={status} />
+        </span>
+        <CompactIndicator icon={<InstagramOutlined />} />
       </Link>
     </Tooltip>
   );
@@ -39,11 +53,24 @@ export const PublishingIndicator: React.FC = () => {
   const status = currentAccount.publishing_enabled ? 'on' : 'off';
   const label = lookupStatus('publishing', status)?.label;
   return (
-    <Link
-      to={`/settings/accounts/${currentAccount.id}?tab=automation`}
-      aria-label={`${label}. Open automation settings`}
-    >
-      <StatusTag kind="publishing" status={status} />
-    </Link>
+    <Tooltip title={label}>
+      <Link
+        to={`/settings/accounts/${currentAccount.id}?tab=automation`}
+        aria-label={`${label}. Open automation settings`}
+      >
+        <span className="indicator-label">
+          <StatusTag kind="publishing" status={status} />
+        </span>
+        <CompactIndicator
+          icon={
+            currentAccount.publishing_enabled ? (
+              <SendOutlined />
+            ) : (
+              <PauseCircleOutlined />
+            )
+          }
+        />
+      </Link>
+    </Tooltip>
   );
 };

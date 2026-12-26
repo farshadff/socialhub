@@ -23,12 +23,12 @@ All colours, spacing and type come from Ant Design theme tokens, set once in `fr
 
 | Token | Value | Use |
 | --- | --- | --- |
-| `colorPrimary` | `#1677ff` | Primary buttons, links, active navigation. Matches the logo. |
+| `colorPrimary` | `#2355d8` | Primary buttons and active navigation. |
 | `colorSuccess` | Ant Design default | Pass, published, connected |
 | `colorWarning` | Ant Design default | Revise, needs attention, waiting for a person |
 | `colorError` | Ant Design default | Escalate, failed, blocked |
-| `colorInfo` | Ant Design default | In progress, scheduled |
-| `borderRadius` | 8 | All surfaces |
+| `colorInfo` | `#2355d8` | Links, in progress, scheduled |
+| `borderRadius` | 10 | All surfaces |
 | `fontFamily` | Ant Design default system stack, with `Vazirmatn` appended for Persian glyphs | Everything |
 | Base font size | 14 | Body; headings use Ant Design's type scale |
 | Spacing | Ant Design 8 px grid (`marginXS` 8, `marginSM` 12, `margin` 16, `marginLG` 24) | All gaps and padding |
@@ -73,7 +73,8 @@ Other colour uses go through tokens: an attention border on a board card uses `c
 - **Top bar, left to right:** logo and name, account switcher, spacer, publishing switch indicator for the current account (green "Publishing on" or red "Publishing off", linking to `/settings/accounts/{id}?tab=automation`), attention count, user menu.
 - **Account switcher:** a select listing active accounts by handle. The choice is stored in local storage under `socialhub.currentAccountId` and sent as the `account` query parameter of every API call. Pages that are not account-scoped (Settings → System) ignore it.
 - **Page frame:** every page is a `PageContainer` with a title, an optional one-line description and its primary action on the right. Content sits in `ProCard`s.
-- **Width:** fluid. Tables scroll horizontally below 1200 px. The panel is a desktop tool; it must remain usable at 1280 × 720 and need not be designed for phones.
+- **Width:** fluid. Tables scroll within their own panels, and toolbars wrap as space narrows. On phones, the sidebar opens from the menu button and account indicators use compact icons.
+- **Appearance:** the profile menu opens the appearance drawer and offers quick Light and Dark choices.
 
 ## 5. Navigation map
 

@@ -1,4 +1,9 @@
-import { LogoutOutlined, MoonOutlined, SunOutlined } from '@ant-design/icons';
+import {
+  LogoutOutlined,
+  MoonOutlined,
+  SettingOutlined,
+  SunOutlined,
+} from '@ant-design/icons';
 import { history, useModel } from '@umijs/max';
 import type { MenuProps } from 'antd';
 import { Spin } from 'antd';
@@ -34,6 +39,7 @@ export const AvatarDropdown: React.FC<{ children?: React.ReactNode }> = ({
         { key: 'theme-dark', label: 'Dark' },
       ],
     },
+    { key: 'appearance', icon: <SettingOutlined />, label: 'Appearance' },
     { type: 'divider' as const },
     { key: 'sign-out', icon: <LogoutOutlined />, label: 'Sign out' },
   ];
@@ -54,6 +60,12 @@ export const AvatarDropdown: React.FC<{ children?: React.ReactNode }> = ({
   };
 
   const onMenuClick: MenuProps['onClick'] = ({ key }) => {
+    if (key === 'appearance') {
+      setInitialState((state) =>
+        state ? { ...state, settingDrawerOpen: true } : state,
+      );
+      return;
+    }
     if (key === 'theme-light' || key === 'theme-dark') {
       const navTheme = key === 'theme-dark' ? 'realDark' : 'light';
       saveNavTheme(navTheme);
@@ -68,6 +80,7 @@ export const AvatarDropdown: React.FC<{ children?: React.ReactNode }> = ({
   return (
     <HeaderDropdown
       placement="bottomRight"
+      trigger={['click']}
       menu={{
         selectedKeys: [isDarkTheme ? 'theme-dark' : 'theme-light'],
         onClick: onMenuClick,

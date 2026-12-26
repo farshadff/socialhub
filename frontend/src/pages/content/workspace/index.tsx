@@ -411,11 +411,12 @@ const ItemWorkspace: React.FC = () => {
         <div
           style={{
             display: 'flex',
+            flexWrap: 'wrap',
             gap: token.margin,
             alignItems: 'flex-start',
           }}
         >
-          <div style={{ flex: 1, minWidth: 0 }}>
+          <div style={{ flex: '1 1 540px', minWidth: 0 }}>
             <Tabs
               activeKey={tab}
               onChange={(next) => switchTab(next as WorkspaceTab)}
@@ -446,7 +447,7 @@ const ItemWorkspace: React.FC = () => {
             />
           </div>
           {sourceHidden ? null : (
-            <aside style={{ width: 320, flex: 'none' }} aria-label="Source">
+            <aside style={{ width: 320, maxWidth: '100%', flex: 'none' }} aria-label="Source">
               <SourceCard item={item} onHide={() => toggleSource(true)} />
             </aside>
           )}
