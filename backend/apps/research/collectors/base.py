@@ -31,6 +31,7 @@ class CollectorError(Exception):
     """An expected failure; `code` becomes the source status `error:<code>`."""
 
     def __init__(self, code: str, detail: str = ""):
+        self.detail = detail
         super().__init__(detail or code)
         self.code = code
 
