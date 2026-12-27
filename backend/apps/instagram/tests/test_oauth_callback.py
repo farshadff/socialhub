@@ -10,7 +10,7 @@ from freezegun import freeze_time
 from apps.accounts.models import AccountConnection
 from apps.accounts.tests.factories import make_account
 from apps.core import crypto
-from apps.instagram.providers.base import PermissionMissing, VerifyResult
+from apps.instagram.providers.base import PermissionMissing, TokenGrant, VerifyResult
 from apps.instagram.providers.fake import FakeProvider
 from apps.instagram.services import oauth_state_key
 
@@ -92,6 +92,34 @@ def test_connecting_never_changes_publishing_enabled(admin_api):
     account.refresh_from_db()
     assert connection_of(account).status == "connected"
     assert account.publishing_enabled is False
+
+
+def test_meta_oauth_switches_a_manual_connection_only_after_success(admin_api, settings):
+    settings.SOCIALHUB_IG_RESEARCH_ENABLED = True
+    account = make_account(connection={"provider": "manual", "status": "connected"})
+    adapter = mock.Mock()
+    adapter.authorize_url.side_effect = lambda *, state, **_: f"https://example.com/?state={state}"
+    adapter.exchange_code.return_value = TokenGrant("test-token", None, "user-id", [])
+    adapter.verify.return_value = VerifyResult("test-ig-id", account.handle, "BUSINESS",
+                                               ["instagram_basic"])
+    url = connection_url(account, "connect/")
+    before = _snapshot(account)
+
+    with mock.patch("apps.instagram.services.get_provider", return_value=adapter):
+        response = admin_api.post(url, {"provider": "graph_api"}, format="json")
+        assert response.status_code == 200
+        state = response.json()["authorize_url"].split("state=")[1]
+        assert _snapshot(account) == before
+        assert redirect_query(callback({"state": state, "error": "denied"}))[1]["connect"] == "error"
+        assert _snapshot(account) == before
+
+        response = admin_api.post(url, {"provider": "graph_api"}, format="json")
+        state = response.json()["authorize_url"].split("state=")[1]
+        assert redirect_query(callback({"state": state, "code": "ok"}))[1]["connect"] == "success"
+
+    connection = connection_of(account)
+    assert connection.provider == "graph_api"
+    assert connection.capabilities["research"] is True
 
 
 @pytest.mark.parametrize("code, expected", [

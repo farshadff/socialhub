@@ -9,6 +9,7 @@ from rest_framework.response import Response
 
 from apps.accounts.models import InstagramAccount
 from apps.core.errors import InvalidTransition, ProviderNotConfiguredError
+from apps.core.models import JobRun
 from apps.core.params import (
     bool_param,
     csv_values,
@@ -17,12 +18,16 @@ from apps.core.params import (
     required_account,
 )
 
-from .models import ResearchRun, ResearchSource, TrendSignal, TrendTopic
+from .jobs import CONTENT_KIND, SCENARIOS_KIND
+from .models import ResearchRun, ResearchSource, SourceKind, TrendSignal, TrendTopic
 from .serializers import (
     ManualSignalSerializer,
     ResearchRunDetailSerializer,
     ResearchRunSerializer,
     ResearchSourceSerializer,
+    SearchContentSerializer,
+    SearchScenariosSerializer,
+    SearchSerializer,
     StartRunSerializer,
     TopicCreateSerializer,
     TopicUpdateSerializer,
@@ -31,7 +36,7 @@ from .serializers import (
     TrendTopicSerializer,
     field_error,
 )
-from .services import platform, runs, topics as topic_service
+from .services import platform, runs, search, topics as topic_service
 from .services.plans import default_plan
 
 
@@ -133,7 +138,8 @@ class SourceDetailView(GenericAPIView):
 class RunListView(AccountScopedList):
     def get(self, request):
         account = required_account(request)
-        qs = ResearchRun.objects.filter(account=account).select_related("job", "started_by")
+        qs = (ResearchRun.objects.filter(account=account, params__query__isnull=True)
+              .select_related("job", "started_by"))
         if (plan := int_param(request, "plan")) is not None:
             qs = qs.filter(plan_id=plan)
         if statuses := csv_values(request, "status"):
@@ -162,6 +168,72 @@ class RunDetailView(GenericAPIView):
         if run is None:
             raise NotFound()
         return Response(ResearchRunDetailSerializer(run).data)
+
+
+class SearchSourcesView(GenericAPIView):
+    def get(self, request):
+        return Response(search.source_configuration(required_account(request)))
+
+
+class SearchView(GenericAPIView):
+    serializer_class = SearchSerializer
+
+    def get(self, request):
+        run = (search.searches(required_account(request)).select_related("job")
+               .order_by("-started_at", "-id").first())
+        return Response({"search": search.payload(run) if run else None})
+
+    def post(self, request):
+        serializer = self.get_serializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        account = serializer.validated_data["account"]
+        ensure_not_archived(account)
+        query = serializer.validated_data["query"]
+        hashtag = search.hashtag_for(query)
+        config = search.source_configuration(account)
+        web = config[SourceKind.WEB_SEARCH]["available"]
+        instagram = config[SourceKind.INSTAGRAM_HASHTAG]["available"]
+        if not web and not (instagram and hashtag):
+            if instagram:
+                raise ValidationError({"query": field_error("invalid_hashtag")})
+            raise ProviderNotConfiguredError()
+        run = runs.start_run(account, plan=None, user=request.user,
+                             params={"query": query, "hashtag": hashtag, "lookback_days": 7,
+                                     "collect": True, "synthesize": False},
+                             request_id=getattr(request, "request_id", None))
+        return Response({"job": platform.job_payload(run.job)}, status=status.HTTP_202_ACCEPTED)
+
+
+class SearchDraftView(GenericAPIView):
+    def post(self, request, pk, step):
+        if step == "scenarios":
+            kind, serializer_class = SCENARIOS_KIND, SearchScenariosSerializer
+        elif step == "content":
+            kind, serializer_class = CONTENT_KIND, SearchContentSerializer
+        else:
+            raise NotFound()
+
+        serializer = serializer_class(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        data = dict(serializer.validated_data)
+        account = data.pop("account")
+        ensure_not_archived(account)
+        run = search.searches(account).filter(pk=pk).first()
+        if run is None:
+            raise NotFound()
+        if run.status != ResearchRun.Status.COMPLETED or not run.stats.get("results"):
+            raise InvalidTransition(details={"reason": "search_results_required"})
+        if not platform.text_provider_configured():
+            raise ProviderNotConfiguredError()
+        if kind == CONTENT_KIND:
+            scenario_job_id = data["scenario_job_id"]
+            if not search.draft_jobs(run).filter(pk=scenario_job_id, kind=SCENARIOS_KIND,
+                                                 status=JobRun.Status.SUCCEEDED).exists():
+                raise ValidationError({"scenario_job_id": field_error("invalid")})
+            data["scenario_job_id"] = str(scenario_job_id)
+        job = platform.start_job(kind, target_id=run.pk, account=account, user=request.user,
+                                 request_id=getattr(request, "request_id", None), payload=data)
+        return Response({"job": platform.job_payload(job)}, status=status.HTTP_202_ACCEPTED)
 
 
 # --- Signals ------------------------------------------------------------------------------------

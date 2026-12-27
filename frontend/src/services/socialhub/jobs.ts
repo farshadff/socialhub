@@ -97,6 +97,8 @@ export const JOB_KIND_LABEL: Record<string, string> = {
   'instagram.verify': 'Connection check',
   'instagram.refresh_token': 'Token refresh',
   'research.run': 'Research',
+  'research.scenarios': 'Scenarios',
+  'research.content_draft': 'Content draft',
   'feeds.sync': 'Feed sync',
   'selection.rank': 'Ranking',
   'brief.generate': 'Brief',

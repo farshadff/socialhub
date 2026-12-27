@@ -74,6 +74,7 @@ export const FIELD_ERROR_TEXT: Record<string, string> = {
   max_length: 'This is too long.',
   does_not_exist: "That choice isn't available.",
   unique: 'This is already in use.',
+  invalid_hashtag: 'Use a hashtag with up to 30 letters, numbers, or underscores.',
   invalid_choice: "That choice isn't available.",
   // E01 weekly plan
   invalid_week_start: "Plans start on the account's first day of the week.",

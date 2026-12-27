@@ -218,20 +218,25 @@ def choose_provider(account: InstagramAccount, provider: str) -> AccountConnecti
     return connection
 
 
-def start_connect(account: InstagramAccount, user) -> dict:
+def start_connect(account: InstagramAccount, user, *, provider: str | None = None) -> dict:
     """`POST …/connection/connect/`: a single-use state for 10 minutes and the authorize URL."""
     connection = AccountConnection.objects.get(account=account)
     _not_archived(account, connection.status)
-    if connection.provider == Provider.MANUAL:
+    selected = provider or connection.provider
+    if selected == Provider.MANUAL:
         raise InvalidTransition(details={"status": connection.status,
                                          "reason": "manual_provider"})
-    provider = get_provider(connection.provider)  # 503 provider_not_configured for graph_api
+    if selected != connection.provider and connection.provider != Provider.MANUAL:
+        raise InvalidTransition(details={"status": connection.status,
+                                         "reason": "connection_not_disconnected"})
+    adapter = get_provider(selected)  # 503 provider_not_configured for graph_api
     state = secrets.token_urlsafe(32)
-    cache.set(oauth_state_key(state),
-              {"account_id": account.pk, "user_id": user.pk, "provider": connection.provider},
-              OAUTH_STATE_TTL_SECONDS)
-    url = provider.authorize_url(state=state, redirect_uri=settings.SOCIALHUB_META_REDIRECT_URI,
-                                 account_id=account.pk)
+    data = {"account_id": account.pk, "user_id": user.pk, "provider": selected}
+    if selected != connection.provider:
+        data["previous_provider"] = connection.provider
+    cache.set(oauth_state_key(state), data, OAUTH_STATE_TTL_SECONDS)
+    url = adapter.authorize_url(state=state, redirect_uri=settings.SOCIALHUB_META_REDIRECT_URI,
+                                account_id=account.pk)
     return {"authorize_url": url,
             "expires_at": clock.now() + timedelta(seconds=OAUTH_STATE_TTL_SECONDS)}
 
@@ -325,25 +330,26 @@ def complete_oauth(params) -> CallbackOutcome:
     return CallbackOutcome(account.pk, None)
 
 
-def _check_state(account: InstagramAccount, data: dict) -> AccountConnection:
+def _check_state(account: InstagramAccount, data: dict) -> str:
     connection = AccountConnection.objects.get(account=account)
     user_ok = get_user_model().objects.filter(pk=data.get("user_id"), is_active=True,
                                               is_superuser=True).exists()
-    if (account.is_archived or not user_ok or connection.provider != data.get("provider")
-            or connection.provider == Provider.MANUAL):
+    previous_provider = data.get("previous_provider", data.get("provider"))
+    if (account.is_archived or not user_ok or connection.provider != previous_provider
+            or data.get("provider") == Provider.MANUAL):
         raise _CallbackFailure("oauth_state_invalid")
-    return connection
+    return previous_provider
 
 
 def _complete(account: InstagramAccount, data: dict, params) -> None:
-    connection = _check_state(account, data)  # step 1
+    previous_provider = _check_state(account, data)  # step 1
     if params.get("error"):  # step 2
         raise _CallbackFailure("oauth_denied")
     code = params.get("code", "")
     if not code:
         raise _CallbackFailure("oauth_exchange_failed")
     try:
-        provider = get_provider(connection.provider)
+        provider = get_provider(data["provider"])
     except InstagramError:
         raise _CallbackFailure("provider_error") from None
     redirect_uri = settings.SOCIALHUB_META_REDIRECT_URI
@@ -369,17 +375,20 @@ def _complete(account: InstagramAccount, data: dict, params) -> None:
     basic_scope = SCOPE_GRAPH_BASIC if data["provider"] == Provider.GRAPH_API else SCOPE_BASIC
     if basic_scope not in scopes:  # step 7
         raise _CallbackFailure("permission_missing")
-    _store_connection(account, data["provider"], grant, result, scopes)
+    _store_connection(account, data["provider"], grant, result, scopes,
+                      previous_provider=previous_provider)
 
 
 def _store_connection(account: InstagramAccount, provider: str, grant: TokenGrant,
-                      result: VerifyResult, scopes: list[str]) -> None:
+                      result: VerifyResult, scopes: list[str], *,
+                      previous_provider: str | None = None) -> None:
     """Rule 26: everything at once under a row lock; `publishing_enabled` is never touched."""
     now = clock.now()
     with transaction.atomic():
         connection = _locked(account.pk)
-        if connection.account.is_archived or connection.provider != provider:
+        if connection.account.is_archived or connection.provider != (previous_provider or provider):
             raise _CallbackFailure("oauth_state_invalid")
+        connection.provider = provider
         connection.status = Status.CONNECTED
         connection.ig_user_id = result.ig_user_id
         connection.username = result.username

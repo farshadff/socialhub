@@ -162,7 +162,7 @@ Create endpoints that would be harmful to repeat (`/selection/confirm/`, `/revie
 | `GET /fonts/` | Bundled fonts available to brand profiles | E00-S03 |
 | `GET /accounts/{id}/connection/` (Phase 2) | Status, username, account type, token expiry, scopes, capabilities and `has_token` (never the token) | E00-S04 |
 | `PATCH /accounts/{id}/connection/` (**admin**) (Phase 2) | Choose the provider (`graph_api`, `manual`, `fake`), only while `disconnected`; `manual` connects at once with every capability false | E00-S04 |
-| `POST /accounts/{id}/connection/connect/` (**admin**) (Phase 2) | Start "Connect with Instagram": returns `authorize_url` and `expires_at` (the OAuth state lives 10 minutes) | E00-S04 |
+| `POST /accounts/{id}/connection/connect/` (**admin**) (Phase 2) | Start Meta sign-in and return `authorize_url` and `expires_at`. An optional `{"provider": "graph_api"}` lets a manual account switch providers after successful sign-in. | E00-S04 |
 | `GET /instagram/oauth/callback/` (Phase 2) | Instagram's OAuth redirect (public); finishes the connection and redirects the browser to the account's Connection tab | E00-S04 |
 | `POST /accounts/{id}/connection/verify/` (Phase 2) | Re-check the token, permissions and capabilities → job | E00-S04 |
 | `POST /accounts/{id}/connection/refresh-token/` (**admin**) (Phase 2) | Refresh the long-lived token now → job | E00-S04 |
@@ -202,6 +202,13 @@ Create endpoints that would be harmful to repeat (`/selection/confirm/`, `/revie
 | `GET /research/signals/` · `POST /research/signals/` | List signals; add one by hand | E02-S02 |
 | `GET /research/topics/` · `POST /research/topics/` | List topics; add one by hand | E02-S04, E02-S05 |
 | `GET /research/topics/{id}/` · `PATCH /research/topics/{id}/` | Topic detail with signals; shortlist or dismiss | E02-S05 |
+| `GET /research/search/sources/?account={id}` | Check Web and Instagram availability for the account | Topic search |
+| `GET /research/search/?account={id}` | Latest topic search, source results and AI draft jobs (`{"search": null}` before the first search) | Topic search |
+| `POST /research/search/` | Search the last seven days for `{"account": 1, "query": "#topic"}` → job | Topic search |
+| `POST /research/search/{id}/scenarios/` | Generate scenarios from that search's evidence with `account` and optional `brief` → job | Topic search |
+| `POST /research/search/{id}/content/` | Generate a script and caption with `account`, `scenario_job_id`, edited `scenario` (`title`, `format`, `direction`), and optional `notes` → job | Topic search |
+
+A topic search uses the fixed providers and stores a snapshot of the results with the run. It does not create watchlist sources or add saved signals to the planning workflow.
 
 ### E03 Content selection
 

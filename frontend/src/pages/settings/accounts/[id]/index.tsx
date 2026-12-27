@@ -5,7 +5,6 @@ import { Button, Modal, message, Result, Skeleton, Space } from 'antd';
 import React, { useState } from 'react';
 import PageError from '@/components/PageError';
 import StatusTag from '@/components/StatusTag';
-import TabPlaceholder from '@/components/TabPlaceholder';
 import { type Account, getAccount } from '@/services/socialhub/accounts';
 import { isApiError } from '@/services/socialhub/http';
 import { useIsAdmin } from '@/utils/accountRequest';
@@ -13,6 +12,7 @@ import { notifyError } from '@/utils/errorText';
 import { type AccountTab, accountKeys, isAccountTab } from '../shared';
 import AutomationTab from './AutomationTab';
 import BrandTab from './BrandTab';
+import ConnectionTab from './ConnectionTab';
 import ProfileTab from './ProfileTab';
 import { useAccountUpdate } from './useAccountUpdate';
 
@@ -129,9 +129,11 @@ const AccountPage: React.FC = () => {
   else if (tab === 'automation') body = <AutomationTab account={account} />;
   else if (tab === 'connection') {
     body = (
-      <ProCard>
-        <TabPlaceholder text="Connecting the account to Instagram arrives with E00-S04." />
-      </ProCard>
+      <ConnectionTab
+        account={account}
+        outcome={searchParams.get('connect')}
+        code={searchParams.get('code')}
+      />
     );
   } else body = <ProfileTab account={account} />;
 

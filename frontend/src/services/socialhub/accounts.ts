@@ -15,6 +15,22 @@ export type ConnectionStatus =
   | 'needs_attention'
   | 'disconnected';
 
+export type AccountConnection = {
+	provider: string;
+	allowed_providers: string[];
+	status: ConnectionStatus;
+	username: string | null;
+	capabilities: { research: boolean };
+};
+
+export const getAccountConnection = (id: number) =>
+	api.get<AccountConnection>(`/accounts/${id}/connection/`);
+
+export const connectInstagram = (id: number) =>
+	api.post<{ authorize_url: string }>(`/accounts/${id}/connection/connect/`, {
+		provider: "graph_api",
+	});
+
 /** Rule 8 limits. */
 export type PostingRules = {
   min_gap_minutes: number;

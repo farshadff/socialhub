@@ -32,6 +32,7 @@ import RunsTab from './RunsTab';
 import SignalsTab from './SignalsTab';
 import SourcesTab from './SourcesTab';
 import TopicDrawer from './TopicDrawer';
+import TopicSearchWorkspace from './TopicSearchWorkspace';
 import TopicsTab from './TopicsTab';
 
 dayjs.extend(utc);
@@ -314,10 +315,14 @@ const ResearchWorkspace: React.FC<{ account: Account }> = ({ account }) => {
 
 const ResearchPage: React.FC = () => {
   const { account } = useCurrentAccount();
+  const [searchParams] = useSearchParams();
+  const Workspace = searchParams.has('plan')
+    ? ResearchWorkspace
+    : TopicSearchWorkspace;
   return (
     <AccountGate title="Research">
       {account ? (
-        <ResearchWorkspace key={account.id} account={account} />
+        <Workspace key={account.id} account={account} />
       ) : null}
     </AccountGate>
   );

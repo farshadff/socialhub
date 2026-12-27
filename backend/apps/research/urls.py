@@ -3,6 +3,11 @@ from django.urls import path
 from . import views
 
 urlpatterns = [
+    path("research/search/", views.SearchView.as_view(), name="research-search"),
+    path("research/search/sources/", views.SearchSourcesView.as_view(),
+         name="research-search-sources"),
+    path("research/search/<int:pk>/<str:step>/", views.SearchDraftView.as_view(),
+         name="research-search-draft"),
     path("research/sources/", views.SourceListView.as_view(), name="research-source-list"),
     path("research/sources/<int:pk>/", views.SourceDetailView.as_view(),
          name="research-source-detail"),

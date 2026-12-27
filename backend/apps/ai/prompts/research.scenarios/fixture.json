@@ -1,0 +1,7 @@
+{
+  "scenarios": [
+    {"title": "Show the simplest version", "format": "reel", "direction": "Open on the result, then show the three steps that made it possible."},
+    {"title": "Let the audience choose", "format": "story", "direction": "Introduce two approaches and ask followers which they would try in a poll."},
+    {"title": "Make a saveable guide", "format": "feed_post", "direction": "Start with a common question and answer it in a short, illustrated checklist."}
+  ]
+}

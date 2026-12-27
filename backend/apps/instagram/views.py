@@ -94,7 +94,12 @@ class ConnectView(APIView):
     permission_classes = [IsAdmin]
 
     def post(self, request, pk):
-        result = services.start_connect(_account(pk), request.user)
+        data = request.data if isinstance(request.data, Mapping) else {}
+        provider = data.get("provider")
+        if provider is not None and (provider != Provider.GRAPH_API
+                                     or provider not in allowed_providers()):
+            raise _field_error("provider", "invalid", "This connection type is not allowed.")
+        result = services.start_connect(_account(pk), request.user, provider=provider)
         return Response({"authorize_url": result["authorize_url"],
                          "expires_at": _ts(result["expires_at"])})
 

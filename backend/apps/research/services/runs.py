@@ -29,6 +29,7 @@ COLLECT_PROGRESS_END = 70
 SYNTH_PROGRESS = 75
 SOURCE_ORDER = {SourceKind.WEB_SEARCH: 0, SourceKind.RSS: 1,
                 SourceKind.INSTAGRAM_HASHTAG: 2, SourceKind.INSTAGRAM_ACCOUNT: 3}
+SEARCH_LABELS = {SourceKind.WEB_SEARCH: "Web", SourceKind.INSTAGRAM_HASHTAG: "Instagram"}
 
 
 def collectors() -> dict:
@@ -152,6 +153,11 @@ def save_drafts(run: ResearchRun, source: ResearchSource | None, drafts: list[Si
 
 
 def _ordered_sources(run: ResearchRun) -> list[ResearchSource]:
+    if "query" in run.params:
+        return [ResearchSource(kind=kind, value=run.params[field], label=SEARCH_LABELS[kind])
+                for kind, field in ((SourceKind.WEB_SEARCH, "query"),
+                                    (SourceKind.INSTAGRAM_HASHTAG, "hashtag"))
+                if run.params.get(field)]
     qs = ResearchSource.objects.filter(account_id=run.account_id, active=True)
     if ids := run.params.get("source_ids"):
         qs = qs.filter(pk__in=ids)
@@ -165,17 +171,42 @@ def _finish(run: ResearchRun, status: str, stats: dict) -> None:
     run.save(update_fields=["status", "stats", "finished_at", "updated_at"])
 
 
+def _search_results(drafts: list[SignalDraft], *, limit: int, lookback: int, now) -> list[dict]:
+    results = []
+    seen = set()
+    for draft in drafts:
+        if not prepare(draft, lookback_days=lookback, now=now):
+            continue
+        try:
+            key = fingerprint(draft.kind, draft.url, draft.author, draft.excerpt)
+        except InvalidURL:
+            continue
+        if key in seen:
+            continue
+        seen.add(key)
+        results.append({
+            "kind": draft.kind, "title": draft.title, "url": draft.url,
+            "excerpt": draft.excerpt, "author": draft.author, "metrics": draft.metrics,
+            "published_at": draft.published_at.isoformat() if draft.published_at else None,
+        })
+        if len(results) == limit:
+            break
+    return results
+
+
 def collect(run: ResearchRun, ctx, stats: dict) -> bool:
     """Visit every source. Returns False when every attempted source failed (rule 23)."""
     sources = _ordered_sources(run)
     collector_map = collectors()
     lookback = int(run.params.get("lookback_days", 7))
     account = run.account
+    scoped_search = "query" in run.params
     brand = getattr(account, "brand", None)
     seen: set[str] = set()
     failures = 0
     failure_details = stats.setdefault("failure_details", [])
     for index, source in enumerate(sources, start=1):
+        source_key = source.pk if source.pk is not None else source.kind
         label = source.label or source.value
         ctx.progress(round(COLLECT_PROGRESS_END * (index - 1) / len(sources)),
                      f"Collecting {label} ({index} of {len(sources)})")
@@ -191,8 +222,14 @@ def collect(run: ResearchRun, ctx, stats: dict) -> bool:
                                      lookback_days=lookback, job_id=run.job_id, now=now)
             try:
                 drafts = collector.collect(source, context)
-                collected = save_drafts(run, source, drafts, max_signals=collector.max_signals,
-                                        lookback_days=lookback, now=now, seen=seen)
+                if scoped_search:
+                    results = _search_results(drafts, limit=collector.max_signals,
+                                              lookback=lookback, now=now)
+                    stats.setdefault("results", []).extend(results)
+                    collected.signals = len(results)
+                else:
+                    collected = save_drafts(run, source, drafts, max_signals=collector.max_signals,
+                                            lookback_days=lookback, now=now, seen=seen)
                 status = "ok" if collected.signals else "empty"
             except CollectorError as exc:
                 status = f"error:{exc.code}"
@@ -200,31 +237,32 @@ def collect(run: ResearchRun, ctx, stats: dict) -> bool:
             except Exception:  # noqa: BLE001 - one broken source never fails the run
                 logger.exception(
                     "research_source_crashed run_id=%s job_id=%s source_id=%s kind=%s",
-                    run.pk, run.job_id, source.pk, source.kind,
+                    run.pk, run.job_id, source_key, source.kind,
                 )
                 status = "error:provider_error"
                 error_detail = "unexpected_error"
         if status.startswith("error:"):
             code = status.removeprefix("error:")
             failure_details.append(
-                f"source_id={source.pk} code={code}"
+                f"source_id={source_key} code={code}"
                 + (f" detail={error_detail}" if error_detail else "")
             )
             logger.warning(
                 "research_source_failed run_id=%s job_id=%s source_id=%s kind=%s "
                 "code=%s detail=%s",
-                run.pk, run.job_id, source.pk, source.kind, code, error_detail,
+                run.pk, run.job_id, source_key, source.kind, code, error_detail,
             )
         if status.startswith("error:"):
             failures += 1
-        ResearchSource.objects.filter(pk=source.pk).update(
-            last_run_at=now, last_status=status, updated_at=now)
+        if source.pk is not None:
+            ResearchSource.objects.filter(pk=source.pk).update(
+                last_run_at=now, last_status=status, updated_at=now)
         source_stats = {"signals": collected.signals,
                         "duplicates": collected.duplicates,
                         "status": status}
         if status.startswith("error:"):
             source_stats["error_detail"] = error_detail
-        stats["by_source"][str(source.pk)] = source_stats
+        stats["by_source"][str(source_key)] = source_stats
         stats["signals"] += collected.signals
         stats["duplicates"] += collected.duplicates
     ctx.progress(COLLECT_PROGRESS_END)

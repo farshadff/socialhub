@@ -151,6 +151,37 @@ class ResearchRunSerializer(serializers.ModelSerializer):
         return platform.user_ref(run.started_by)
 
 
+class SearchSerializer(serializers.Serializer):
+    account = serializers.PrimaryKeyRelatedField(queryset=InstagramAccount.objects.all())
+    query = serializers.CharField(max_length=200)
+
+    def validate_query(self, value):
+        from .services.search import hashtag_for
+
+        value = source_rules.normalize_value(SourceKind.WEB_SEARCH, value)
+        if not value or (value.startswith("#") and not hashtag_for(value)):
+            raise serializers.ValidationError(field_error("invalid_hashtag"))
+        return value
+
+
+class SearchScenariosSerializer(serializers.Serializer):
+    account = serializers.PrimaryKeyRelatedField(queryset=InstagramAccount.objects.all())
+    brief = serializers.CharField(max_length=1500, allow_blank=True, default="")
+
+
+class SearchScenarioSerializer(serializers.Serializer):
+    title = serializers.CharField(max_length=120)
+    format = serializers.ChoiceField(choices=FORMAT_CHOICES)
+    direction = serializers.CharField(max_length=1200)
+
+
+class SearchContentSerializer(serializers.Serializer):
+    account = serializers.PrimaryKeyRelatedField(queryset=InstagramAccount.objects.all())
+    scenario_job_id = serializers.UUIDField()
+    scenario = SearchScenarioSerializer()
+    notes = serializers.CharField(max_length=1200, allow_blank=True, default="")
+
+
 class ResearchRunDetailSerializer(ResearchRunSerializer):
     sources = serializers.SerializerMethodField()
 
@@ -160,10 +191,12 @@ class ResearchRunDetailSerializer(ResearchRunSerializer):
 
     def get_sources(self, run) -> list[dict]:
         by_source = (run.stats or {}).get("by_source", {})
-        ids = [int(k) for k in by_source]
+        ids = [int(k) for k in by_source if k.isdecimal()]
         known = {s.pk: s for s in ResearchSource.objects.filter(pk__in=ids)}
         rows = []
         for key, value in by_source.items():
+            if not key.isdecimal():
+                continue  # Topic searches report results through the search workspace API.
             source = known.get(int(key))
             row = {"source_id": int(key), "kind": source.kind if source else None,
                    "label": source.label if source else None,
