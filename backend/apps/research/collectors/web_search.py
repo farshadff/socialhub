@@ -35,7 +35,8 @@ def _call(task: str, **kwargs):
         raise CollectorError("provider_not_configured") from exc
     except platform.AIError as exc:
         code = "refused" if platform.is_refusal(exc) else "provider_error"
-        raise CollectorError(code) from exc
+        # AIError.detail is a stable diagnostic code, not the provider's raw response text.
+        raise CollectorError(code, exc.detail) from exc
 
 
 def _citation_field(citation, name: str) -> str:

@@ -174,12 +174,14 @@ def collect(run: ResearchRun, ctx, stats: dict) -> bool:
     brand = getattr(account, "brand", None)
     seen: set[str] = set()
     failures = 0
+    failure_details = stats.setdefault("failure_details", [])
     for index, source in enumerate(sources, start=1):
         label = source.label or source.value
         ctx.progress(round(COLLECT_PROGRESS_END * (index - 1) / len(sources)),
                      f"Collecting {label} ({index} of {len(sources)})")
         now = timezone.now()
         collected = SaveResult()
+        error_detail = ""
         available, reason = source_rules.availability(source.kind, account)
         if not available:
             status = f"error:{reason}"
@@ -194,16 +196,35 @@ def collect(run: ResearchRun, ctx, stats: dict) -> bool:
                 status = "ok" if collected.signals else "empty"
             except CollectorError as exc:
                 status = f"error:{exc.code}"
+                error_detail = exc.detail[:500] if exc.detail else ""
             except Exception:  # noqa: BLE001 - one broken source never fails the run
-                logger.exception("research source %s failed", source.pk)
+                logger.exception(
+                    "research_source_crashed run_id=%s job_id=%s source_id=%s kind=%s",
+                    run.pk, run.job_id, source.pk, source.kind,
+                )
                 status = "error:provider_error"
+                error_detail = "unexpected_error"
+        if status.startswith("error:"):
+            code = status.removeprefix("error:")
+            failure_details.append(
+                f"source_id={source.pk} code={code}"
+                + (f" detail={error_detail}" if error_detail else "")
+            )
+            logger.warning(
+                "research_source_failed run_id=%s job_id=%s source_id=%s kind=%s "
+                "code=%s detail=%s",
+                run.pk, run.job_id, source.pk, source.kind, code, error_detail,
+            )
         if status.startswith("error:"):
             failures += 1
         ResearchSource.objects.filter(pk=source.pk).update(
             last_run_at=now, last_status=status, updated_at=now)
-        stats["by_source"][str(source.pk)] = {"signals": collected.signals,
-                                              "duplicates": collected.duplicates,
-                                              "status": status}
+        source_stats = {"signals": collected.signals,
+                        "duplicates": collected.duplicates,
+                        "status": status}
+        if status.startswith("error:"):
+            source_stats["error_detail"] = error_detail
+        stats["by_source"][str(source.pk)] = source_stats
         stats["signals"] += collected.signals
         stats["duplicates"] += collected.duplicates
     ctx.progress(COLLECT_PROGRESS_END)
@@ -220,7 +241,8 @@ def execute_run(run_id: int, ctx) -> None:
 
     if run.params.get("collect", True) and not collect(run, ctx, stats):
         _finish(run, ResearchRun.Status.FAILED, stats)
-        ctx.fail("all_sources_failed", "No source could be read.")
+        details = "; ".join(stats.get("failure_details", []))
+        ctx.fail("all_sources_failed", details or "No source could be read.")
         return
 
     message = "Done"

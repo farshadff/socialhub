@@ -144,7 +144,8 @@ class ResearchRunSerializer(serializers.ModelSerializer):
         if job is None:
             return None
         return {"id": str(job.id), "status": job.status, "progress": job.progress,
-                "message": job.message, "error_code": job.error_code}
+                "message": job.message, "error_code": job.error_code,
+                "error_detail": job.error_detail}
 
     def get_started_by(self, run) -> dict | None:
         return platform.user_ref(run.started_by)
@@ -164,11 +165,14 @@ class ResearchRunDetailSerializer(ResearchRunSerializer):
         rows = []
         for key, value in by_source.items():
             source = known.get(int(key))
-            rows.append({"source_id": int(key), "kind": source.kind if source else None,
-                         "label": source.label if source else None,
-                         "signals": value.get("signals", 0),
-                         "duplicates": value.get("duplicates", 0),
-                         "status": value.get("status")})
+            row = {"source_id": int(key), "kind": source.kind if source else None,
+                   "label": source.label if source else None,
+                   "signals": value.get("signals", 0),
+                   "duplicates": value.get("duplicates", 0),
+                   "status": value.get("status")}
+            if value.get("error_detail"):
+                row["error_detail"] = value["error_detail"]
+            rows.append(row)
         return rows
 
 

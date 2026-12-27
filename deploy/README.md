@@ -52,11 +52,13 @@ Schedule daily backups via cron as the deploy account. Configure a private off-h
 
 Local dumps are retained for 14 days. Set independent retention on the remote and enable bucket versioning or replication for media. Rehearse restoring the database and opening media on a scratch system before relying on backups.
 
-For logs, run the following command from the checkout with the active release:
+For current container logs, run the following command from the checkout with the active release:
 
 ```bash
 SOCIALHUB_RELEASE=$(head -n 1 .deploy/socialhub-prod/releases) \
   docker compose --env-file .env.prod -f compose.prod.yaml logs --tail=100 web backend worker render-worker scheduler
 ```
+
+Research failure diagnostics are also stored in PostgreSQL. `GET /api/v1/jobs/<job_id>/` returns `error_code` and `error_detail`; the ResearchRun detail response contains each source's `error_detail` and `stats.failure_details`. These records survive worker restarts. Worker log events `research_source_failed` and `research_source_crashed` include run, job and source IDs for correlation. Keep provider raw responses, credentials and search queries out of these diagnostics.
 
 Before opening access, remeasure cold sign-in from an operator's network and API latency while an upload and render run together. A successful deployment smoke check verifies the release infrastructure. Use the [MVP roadmap](../docs/ROADMAP.md) to verify which workflows are ready for operators.
