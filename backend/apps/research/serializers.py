@@ -225,7 +225,8 @@ class TrendSignalSerializer(serializers.ModelSerializer):
         source = signal.source
         if source is None:
             return None
-        return {"id": source.pk, "kind": source.kind, "label": source.label}
+        return {"id": source.pk, "kind": source.kind, "label": source.label,
+                "value": source.value}
 
     def get_topic_ids(self, signal) -> list[int]:
         return sorted(t.pk for t in signal.topics.all())
@@ -300,16 +301,31 @@ class ManualSignalSerializer(serializers.Serializer):
 
 class TrendTopicSerializer(serializers.ModelSerializer):
     signal_count = serializers.SerializerMethodField()
+    research_sources = serializers.SerializerMethodField()
 
     class Meta:
         model = TrendTopic
         fields = ["id", "account", "plan", "run", "title", "summary", "why_now", "hooks",
                   "suggested_formats", "keywords", "evidence_score", "evidence_breakdown",
-                  "signal_count", "status", "origin", "created_at", "updated_at"]
+                  "signal_count", "research_sources", "status", "origin", "created_at",
+                  "updated_at"]
 
     def get_signal_count(self, topic) -> int:
         annotated = getattr(topic, "linked_signals", None)
         return annotated if annotated is not None else topic.signals.count()
+
+    def get_research_sources(self, topic) -> list[dict]:
+        sources = {}
+        for signal in topic.signals.all():
+            source = signal.source
+            if source is not None:
+                sources[source.pk] = source
+        return [
+            {"id": source.pk, "kind": source.kind, "label": source.label,
+             "value": source.value}
+            for source in sorted(
+                sources.values(), key=lambda item: (item.kind, item.label, item.pk))
+        ]
 
 
 class TrendTopicDetailSerializer(TrendTopicSerializer):

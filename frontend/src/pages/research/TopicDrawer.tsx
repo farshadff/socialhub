@@ -43,6 +43,7 @@ import {
   topicActions,
 } from './constants';
 import { ExternalLink, FormatTags, KindTag } from './shared';
+import SourceProvenance from './SourceProvenance';
 import TopicFormFields, {
   cleanTopicValues,
   type TopicFormValues,
@@ -79,6 +80,9 @@ export const SignalItem: React.FC<{ signal: TrendSignal }> = ({ signal }) => {
           <DateTime value={signal.published_at} format="date" empty="No date" />
           {metrics ? ` · ${metrics}` : null}
         </Typography.Text>
+        {signal.source ? (
+          <SourceProvenance source={signal.source} showKindTag={false} />
+        ) : null}
         {signal.excerpt ? (
           <Typography.Paragraph
             dir="auto"

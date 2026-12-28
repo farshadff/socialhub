@@ -38,6 +38,7 @@ import {
   toPageParams,
   useReloadOnChange,
 } from './shared';
+import SourceProvenance from './SourceProvenance';
 import TopicFormModal from './TopicFormModal';
 import { changeTopicStatus } from './topicStatus';
 
@@ -148,6 +149,25 @@ const TopicsTab: React.FC<TopicsTabProps> = ({
       dataIndex: 'evidence_score',
       width: 120,
       render: (_, row) => <EvidenceCell topic={row} />,
+    },
+    {
+      title: 'Keyword & source',
+      dataIndex: 'research_sources',
+      width: 260,
+      render: (_, row) =>
+        row.research_sources?.length ? (
+          <Space
+            orientation="vertical"
+            size={6}
+            style={{ alignItems: 'flex-start' }}
+          >
+            {row.research_sources.map((source) => (
+              <SourceProvenance key={source.id} source={source} />
+            ))}
+          </Space>
+        ) : (
+          <Typography.Text type="secondary">No linked source</Typography.Text>
+        ),
     },
     {
       title: 'Signals',

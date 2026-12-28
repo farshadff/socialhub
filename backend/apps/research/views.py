@@ -297,8 +297,8 @@ class SignalListView(AccountScopedList):
 class TopicListView(AccountScopedList):
     def get(self, request):
         account = required_account(request)
-        qs = TrendTopic.objects.filter(account=account).annotate(
-            linked_signals=Count("signals", distinct=True))
+        qs = (TrendTopic.objects.filter(account=account).prefetch_related("signals__source")
+              .annotate(linked_signals=Count("signals", distinct=True)))
         plan_raw = request.query_params.get("plan")
         if plan_raw == "none":
             qs = qs.filter(plan__isnull=True)
@@ -339,7 +339,8 @@ class TopicListView(AccountScopedList):
 
 class TopicDetailView(GenericAPIView):
     def get_object(self):
-        topic = TrendTopic.objects.select_related("account").filter(pk=self.kwargs["pk"]).first()
+        topic = (TrendTopic.objects.select_related("account").prefetch_related("signals__source")
+                 .filter(pk=self.kwargs["pk"]).first())
         if topic is None:
             raise NotFound()
         return topic

@@ -29,13 +29,15 @@ export type ResearchSource = {
   updated_at: string;
 };
 
+export type TopicResearchSource = Pick<ResearchSource, 'id' | 'kind' | 'label' | 'value'>;
+
 export type SignalMetrics = { likes?: number; comments?: number; views?: number };
 
 export type TrendSignal = {
   id: number;
   account: number;
   run: number | null;
-  source: { id: number; kind: SourceKind; label: string } | null;
+  source: TopicResearchSource | null;
   kind: SignalKind;
   url: string;
   title: string;
@@ -68,6 +70,7 @@ export type TrendTopic = {
   evidence_score: number;
   evidence_breakdown: EvidenceBreakdown;
   signal_count: number;
+  research_sources?: TopicResearchSource[];
   status: TopicStatus;
   origin: TopicOrigin;
   created_at: string;
